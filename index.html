@@ -40,6 +40,7 @@
     const reason=e.reason;
     record('Promise rejection', reason && (reason.stack||reason.message) || reason || 'نامشخص');
   });
+  window.__ahkamDiagRecord=record;
   function makePanel(){
     if(panel) return;
     const style=document.createElement('style');
@@ -73,7 +74,7 @@
       if('serviceWorker' in navigator){
         const reg=await navigator.serviceWorker.getRegistration();
         lines.push('SW controller: '+(navigator.serviceWorker.controller?.scriptURL||'none'));
-        lines.push('SW registration: '+(reg?.scope||'none')+' | active: '+(reg?.active?.state||'none')+' | waiting: '+(reg?.waiting?.state||'none'));
+        lines.push('SW registration: '+(reg?.scope||'none')+' | active: '+(reg?.active?.state||'none')+' | installing: '+(reg?.installing?.state||'none')+' | waiting: '+(reg?.waiting?.state||'none'));
       } else lines.push('Service Worker: unsupported');
     }catch(e){lines.push('SW inspect error: '+(e.message||e));}
     try{
@@ -415,4 +416,23 @@ $('searchForm').addEventListener('submit',e=>{e.preventDefault();render();$('res
 $('helpToggle').addEventListener('click',()=>{const open=!$('help').classList.contains('open');$('help').classList.toggle('open',open);$('help').setAttribute('aria-hidden',String(!open));$('helpToggle').setAttribute('aria-expanded',String(open))});
 
 function loadPageImages(){if(window.PAGE_IMAGES_LOADING||Object.keys(window.PAGE_IMAGES||{}).length)return;window.PAGE_IMAGES_LOADING=true;const s=document.createElement('script');s.src='./page-images.js';s.async=true;s.onload=()=>{(window.PAGE_IMAGES_READY||Promise.resolve()).then(()=>{window.PAGE_IMAGES_LOADING=false;render()}).catch(e=>{window.PAGE_IMAGES_LOADING=false;console.warn(e)})};s.onerror=()=>{window.PAGE_IMAGES_LOADING=false;console.warn('تصاویر صفحات بارگذاری نشدند')};document.head.appendChild(s)}
-</script><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('ثبت حالت آفلاین انجام نشد',e)));}</script></body></html>
+</script><script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',async()=>{
+    try{
+      const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+      window.__ahkamSwRegistration=reg;
+      await reg.update().catch(e=>{if(window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW update',e.message||e);});
+      reg.addEventListener('updatefound',()=>{
+        const worker=reg.installing;
+        if(worker) worker.addEventListener('statechange',()=>{
+          if(worker.state==='redundant'&&window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW install', 'worker became redundant; install/cache step failed');
+        });
+      });
+    }catch(e){
+      console.warn('ثبت حالت آفلاین انجام نشد',e);
+      if(window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW registration failed',e.stack||e.message||e);
+    }
+  });
+}
+</script></body></html>
