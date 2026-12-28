@@ -1,3 +1,39 @@
+// رابط‌های پایه مستقل از دریافت بانک داده فعال می‌شوند تا خطای شبکه باعث ارسال ناخواسته فرم نشود.
+let __ahkamRender=null;
+const __ahkam$=id=>document.getElementById(id);
+__ahkam$('helpToggle')?.addEventListener('click',()=>{
+  const box=__ahkam$('help'),button=__ahkam$('helpToggle');
+  if(!box||!button)return;
+  const open=!box.classList.contains('open');
+  box.classList.toggle('open',open);
+  box.setAttribute('aria-hidden',String(!open));
+  button.setAttribute('aria-expanded',String(open));
+});
+__ahkam$('searchForm')?.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!__ahkamRender){
+    const status=__ahkam$('count');
+    if(status)status.textContent='سامانه هنوز آماده نیست؛ وضعیت دریافت اطلاعات را بررسی می‌کنیم.';
+    return;
+  }
+  __ahkamRender();
+  const nav=__ahkam$('resultNav');
+  if(nav)nav.hidden=false;
+  requestAnimationFrame(()=>__ahkam$('results')?.scrollIntoView({behavior:'smooth',block:'start'}));
+});
+__ahkam$('backToQuestions')?.addEventListener('click',()=>__ahkam$('searchForm')?.scrollIntoView({behavior:'smooth',block:'start'}));
+__ahkam$('reset')?.addEventListener('click',()=>{
+  const q=__ahkam$('q'),m=__ahkam$('marja'),sec=__ahkam$('section'),topic=__ahkam$('topic');
+  if(q)q.value='';
+  if(m)m.selectedIndex=0;
+  if(sec)sec.selectedIndex=0;
+  if(topic)topic.selectedIndex=0;
+  const count=__ahkam$('count'),nav=__ahkam$('resultNav'),results=__ahkam$('results');
+  if(count)count.textContent='برای شروع، پرسش خود را بنویسید.';
+  if(nav)nav.hidden=true;
+  if(results)results.innerHTML='<div class="item empty">پس از نوشتن پرسش و زدن دکمهٔ «نمایش پاسخ»، نتایج در این قسمت نمایش داده می‌شوند.</div>';
+  q?.focus();
+});
 (async function(){
   const initialStatus=document.getElementById('count');
   try {
@@ -317,17 +353,8 @@ const visible=[...grouped.values()];
 $('count').textContent=ts.length?`${visible.length.toLocaleString('fa-IR')} نتیجه از ${totalRecords.toLocaleString('fa-IR')} رکورد${isSpecial?' ـ بازیابی ویژهٔ حد ترخص (فیلتر موضوعی برای این چهار رکورد اعمال نمی‌شود)':''}`:'برای جست‌وجو، یک یا چند واژهٔ کلیدی وارد کنید.';
 const root=$('results');root.replaceChildren();if(!visible.length){const d=document.createElement('div');d.className='item empty';d.textContent=ts.length?'با این واژه‌ها نتیجه‌ای پیدا نشد. واژه‌های اصلی‌تر یا کوتاه‌تر را امتحان کنید.':'پرسش یا واژه‌های کلیدی را وارد کنید و «نمایش پاسخ» را بزنید.';root.append(d);return}
 const frag=document.createDocumentFragment();let lastResultGroup=null;for(const x of visible){const r=x.r;if(x.resultGroup&&x.resultGroup!==lastResultGroup){const heading=document.createElement('h2');heading.className='result-group-heading';heading.textContent=x.resultGroup;frag.append(heading);lastResultGroup=x.resultGroup;}const article=document.createElement('article');article.className='item';const tags=[r.section,r.topic,'صفحهٔ '+r.page];if(x.marjas.length){tags.unshift(...x.marjas)}else tags.unshift('بدون انتساب');article.innerHTML=`<div class="meta">${tags.map(v=>`<span class="tag">${escapeHTML(v)}</span>`).join('')}${x.viaAlias?'<span class="tag">بازیابی کمکی</span>':''}${x.viaTopic?'<span class="tag">بازیابی از موضوع</span>':''}${x.special?'<span class="tag">بازیابی ویژه: حد ترخص</span>':''}${isP35Missing(r)?'<span class="tag warn">کادر آغازین ثبت نشده</span>':''}</div><h3>${escapeHTML(r.source_block_id||r.answer_id)}</h3><div class="answer">${highlightTerms(x.displayText||r.text_source_ocr,x.matched)}</div>${x.specialNote?`<div class="small">${escapeHTML(x.specialNote)}</div>`:''}${sourceVisuals(r)}<div class="small">واژه‌های منطبق با جست‌وجو: ${escapeHTML(x.matched.join('، '))}</div><div class="pages">${escapeHTML(pageInfo(r))}</div>`;frag.append(article)}root.append(frag)}
-$('searchForm').addEventListener('submit',e=>{e.preventDefault();render();$('resultNav').hidden=false;requestAnimationFrame(()=>$('results').scrollIntoView({behavior:'smooth',block:'start'}))});$('backToQuestions').addEventListener('click',()=>$('searchForm').scrollIntoView({behavior:'smooth',block:'start'}));$('reset').addEventListener('click',()=>{
-  $('q').value='';
-  $('marja').selectedIndex=0;
-  $('section').selectedIndex=0;
-  $('topic').selectedIndex=0;
-  $('count').textContent='برای شروع، پرسش خود را بنویسید.';
-  $('resultNav').hidden=true;
-  $('results').innerHTML='<div class="item empty">پس از نوشتن پرسش و زدن دکمهٔ «نمایش پاسخ»، نتایج در این قسمت نمایش داده می‌شوند.</div>';
-  $('q').focus();
-});
-$('helpToggle').addEventListener('click',()=>{const open=!$('help').classList.contains('open');$('help').classList.toggle('open',open);$('help').setAttribute('aria-hidden',String(!open));$('helpToggle').setAttribute('aria-expanded',String(open))});
+__ahkamRender=render;
+window.__AHKAM_READY__=true;
 
   } catch(error) {
     console.error('AHKAM_LOAD_ERROR',error);
