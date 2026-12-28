@@ -1,6 +1,7 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v9-fresh-cache';
+const CACHE_NAME = 'ahkam-atabat-pwa-v10-explicit-precache';
 const BASE = self.registration.scope;
 const APP_URL = new URL('./', BASE).href;
+const INDEX_URL = new URL('index.html', BASE).href;
 const OPTIONAL_FILES = [
   'manifest.webmanifest','icon-192.png','icon-512.png',
   'page-images.js','page-images-1.js','page-images-2.js',
@@ -10,10 +11,25 @@ const OPTIONAL_FILES = [
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Cache the exact application entry URL used by navigation.
-    await cache.add(new Request(APP_URL, {cache:'reload'}));
+    const results = await Promise.allSettled([
+      fetch(APP_URL, {cache:'reload'}),
+      fetch(INDEX_URL, {cache:'reload'})
+    ]);
+    let savedApp = false;
+    if (results[0].status === 'fulfilled' && results[0].value.ok) {
+      await cache.put(APP_URL, results[0].value.clone());
+      savedApp = true;
+    }
+    if (results[1].status === 'fulfilled' && results[1].value.ok) {
+      await cache.put(INDEX_URL, results[1].value.clone());
+      savedApp = true;
+    }
+    if (!savedApp) throw new Error('Could not precache app entry: ' + JSON.stringify(results.map(x => x.status === 'fulfilled' ? x.value.status : String(x.reason))));
     await Promise.all(OPTIONAL_FILES.map(async url => {
-      try { await cache.add(new Request(url, {cache:'reload'})); } catch (_) {}
+      try {
+        const response = await fetch(url, {cache:'reload'});
+        if (response.ok) await cache.put(url, response);
+      } catch (_) {}
     }));
     await self.skipWaiting();
   })());
@@ -35,7 +51,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     if (request.mode === 'navigate') {
-      const app = await cache.match(APP_URL);
+      const app = await cache.match(APP_URL) || await cache.match(INDEX_URL);
       if (app) return app;
     }
     const cached = await cache.match(request);
@@ -48,7 +64,7 @@ self.addEventListener('fetch', event => {
       return response;
     } catch (error) {
       if (request.mode === 'navigate') {
-        const fallback = await cache.match(APP_URL);
+        const fallback = await cache.match(APP_URL) || await cache.match(INDEX_URL);
         if (fallback) return fallback;
       }
       throw error;
