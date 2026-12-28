@@ -3,8 +3,54 @@ const runtimeErrors=[];
 window.addEventListener("error",e=>runtimeErrors.push("error: "+(e.message||"unknown")));
 window.addEventListener("unhandledrejection",e=>runtimeErrors.push("promise: "+String(e.reason||"unknown")));
 let RECORDS=[],PAGE_IMAGES={};
+let swRegistrationError=null;
+const swEvents=[];
+const loadDiagnostics={startedAt:new Date().toISOString(),elapsedMs:null,answersStatus:null,imagesStatus:null,error:null,timeoutMs:20000};
+const reportButton=document.getElementById("techReportBtn"),reportOutput=document.getElementById("techReportOutput");
+reportButton?.addEventListener("click",async()=>{
+  reportButton.disabled=true;
+  const original=reportButton.textContent;
+  reportButton.textContent="گزارش در حال آماده‌سازی…";
+  const reg=("serviceWorker"in navigator)?await Promise.race([navigator.serviceWorker.getRegistration().catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),2500))]):null;
+  const ci=[];
+  if("caches"in window)try{for(const n of await caches.keys()){const c=await caches.open(n);ci.push({name:n,entries:(await c.keys()).length});}}catch(e){ci.push({error:String(e)});}
+  let swScriptProbe=null;
+  try{const sr=await Promise.race([fetch("./sw.js?diagnostic="+Date.now(),{cache:"no-store"}),new Promise((_,reject)=>setTimeout(()=>reject(Error("SW diagnostic request timeout")),5000))]);const st=await sr.text();swScriptProbe={status:sr.status,ok:sr.ok,type:sr.headers.get("content-type"),bytes:new TextEncoder().encode(st).length,startsWith:st.slice(0,100)};}catch(e){swScriptProbe={error:String(e)};}
+  const report={generatedAt:new Date().toISOString(),online:navigator.onLine,secureContext:isSecureContext,ready:!!window.__AHKAM_DATA_READY__,records:window.__AHKAM_RECORD_COUNT__||0,images:window.__AHKAM_IMAGE_COUNT__||0,loadError:window.__AHKAM_LOAD_ERROR__||null,loadDiagnostics,runtimeErrors,serviceWorkerSupported:("serviceWorker"in navigator),serviceWorkerError:swRegistrationError,serviceWorkerEvents:swEvents,serviceWorker:{controller:navigator.serviceWorker?.controller?.scriptURL||null,scope:reg?.scope||null,active:reg?.active?.state||null,activeScript:reg?.active?.scriptURL||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null},serviceWorkerScript:swScriptProbe,caches:ci,userAgent:navigator.userAgent};
+  const t=JSON.stringify(report,null,2);reportOutput.hidden=false;reportOutput.value=t;let copied=false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(t);copied=true;}}catch{}
+  if(!copied)try{reportOutput.focus();reportOutput.select();copied=document.execCommand("copy");}catch{}
+  reportButton.textContent=copied?"گزارش کپی شد":"گزارش نمایش داده شد؛ متن را انتخاب و کپی کنید";
+  reportButton.disabled=false;
+});
+if("serviceWorker"in navigator){
+  navigator.serviceWorker.addEventListener("message",e=>swEvents.push({type:"worker-message",data:e.data}));
+  navigator.serviceWorker.addEventListener("controllerchange",()=>swEvents.push({type:"controllerchange"}));
+  navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-3",{updateViaCache:"none"}).then(r=>{
+    swEvents.push({type:"registered",scope:r.scope});
+    const w=r.installing||r.waiting||r.active;
+    if(w)w.addEventListener("statechange",()=>swEvents.push({type:"worker-state",state:w.state,scriptURL:w.scriptURL}));
+    return r.update().catch(e=>{swRegistrationError=String(e);swEvents.push({type:"update-error",error:swRegistrationError});});
+  }).catch(e=>{swRegistrationError=String(e&&e.stack||e);swEvents.push({type:"register-error",error:swRegistrationError});runtimeErrors.push("service worker: "+swRegistrationError);});
+}else{swRegistrationError="navigator.serviceWorker is unavailable";swEvents.push({type:"unsupported"});}
 try{
-const [a,b]=await Promise.all([fetch("./answers.json"),fetch("./images.json")]);if(!a.ok||!b.ok)throw Error("Could not load data files");[RECORDS,PAGE_IMAGES]=await Promise.all([a.json(),b.json()]);if(!Array.isArray(RECORDS)||RECORDS.length!==324||Object.keys(PAGE_IMAGES).length!==66)throw Error("Data integrity check failed");window.__AHKAM_DATA_READY__=true;window.__AHKAM_RECORD_COUNT__=RECORDS.length;window.__AHKAM_IMAGE_COUNT__=Object.keys(PAGE_IMAGES).length;startupStatus.textContent="سامانه آماده است.";startupStatus.classList.add("ready");
+const loadStarted=Date.now();
+const controller=new AbortController();
+const loadTimer=setTimeout(()=>controller.abort(),loadDiagnostics.timeoutMs);
+let a,b;
+try{[a,b]=await Promise.all([fetch("./answers.json",{signal:controller.signal,cache:"no-cache"}),fetch("./images.json",{signal:controller.signal,cache:"no-cache"})]);}
+finally{clearTimeout(loadTimer);}
+loadDiagnostics.elapsedMs=Date.now()-loadStarted;
+loadDiagnostics.answersStatus=a.status;
+loadDiagnostics.imagesStatus=b.status;
+if(!a.ok||!b.ok)throw Error("Data request failed: answers.json HTTP "+a.status+", images.json HTTP "+b.status);
+[RECORDS,PAGE_IMAGES]=await Promise.all([a.json(),b.json()]);
+if(!Array.isArray(RECORDS)||RECORDS.length!==324||Object.keys(PAGE_IMAGES).length!==66)throw Error("Data integrity check failed");
+window.__AHKAM_DATA_READY__=true;
+window.__AHKAM_RECORD_COUNT__=RECORDS.length;
+window.__AHKAM_IMAGE_COUNT__=Object.keys(PAGE_IMAGES).length;
+startupStatus.textContent="سامانه آماده است.";
+startupStatus.classList.add("ready");
 
 const $=id=>document.getElementById(id);
 const unique=a=>[...new Set(a)].filter(Boolean).sort((x,y)=>x.localeCompare(y,'fa'));
@@ -323,6 +369,11 @@ $('searchForm').addEventListener('submit',e=>{e.preventDefault();render();$('res
 $('helpToggle').addEventListener('click',()=>{const open=!$('help').classList.contains('open');$('help').classList.toggle('open',open);$('help').setAttribute('aria-hidden',String(!open));$('helpToggle').setAttribute('aria-expanded',String(open))});
 
 
-}catch(e){window.__AHKAM_DATA_READY__=false;window.__AHKAM_LOAD_ERROR__=String(e.stack||e);startupStatus.textContent="بارگذاری کامل انجام نشد: "+String(e.message||e)+" — گزارش فنی را باز کنید.";startupStatus.classList.add("failed");}
-const reportButton=document.getElementById("techReportBtn"),reportOutput=document.getElementById("techReportOutput");reportButton?.addEventListener("click",async()=>{const reg=("serviceWorker"in navigator)?await navigator.serviceWorker.getRegistration().catch(()=>null):null;const ci=[];if("caches"in window)for(const n of await caches.keys()){const c=await caches.open(n);ci.push({name:n,entries:(await c.keys()).length});}let swScriptProbe=null;try{const sr=await fetch("./sw.js?diagnostic="+Date.now(),{cache:"no-store"});const st=await sr.text();swScriptProbe={status:sr.status,ok:sr.ok,type:sr.headers.get("content-type"),bytes:new TextEncoder().encode(st).length,startsWith:st.slice(0,100)};}catch(e){swScriptProbe={error:String(e)};}const report={generatedAt:new Date().toISOString(),online:navigator.onLine,secureContext:isSecureContext,ready:!!window.__AHKAM_DATA_READY__,records:window.__AHKAM_RECORD_COUNT__||0,images:window.__AHKAM_IMAGE_COUNT__||0,loadError:window.__AHKAM_LOAD_ERROR__||null,runtimeErrors,serviceWorkerSupported:("serviceWorker"in navigator),serviceWorkerError:swRegistrationError,serviceWorkerEvents:swEvents,serviceWorker:{controller:navigator.serviceWorker?.controller?.scriptURL||null,scope:reg?.scope||null,active:reg?.active?.state||null,activeScript:reg?.active?.scriptURL||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null},serviceWorkerScript:swScriptProbe,caches:ci,userAgent:navigator.userAgent};const t=JSON.stringify(report,null,2);reportOutput.hidden=false;reportOutput.value=t;let copied=false;try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(t);copied=true;}}catch{}if(!copied)try{reportOutput.focus();reportOutput.select();copied=document.execCommand("copy");}catch{}reportButton.textContent=copied?"گزارش کپی شد":"گزارش نمایش داده شد؛ متن را انتخاب و کپی کنید";});
-let swRegistrationError=null;const swEvents=[];if("serviceWorker"in navigator){navigator.serviceWorker.addEventListener("message",e=>swEvents.push({type:"worker-message",data:e.data}));navigator.serviceWorker.addEventListener("controllerchange",()=>swEvents.push({type:"controllerchange"}));}if("serviceWorker"in navigator){navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-2",{updateViaCache:"none"}).then(r=>{swEvents.push({type:"registered",scope:r.scope});const w=r.installing||r.waiting||r.active;if(w)w.addEventListener("statechange",()=>swEvents.push({type:"worker-state",state:w.state,scriptURL:w.scriptURL}));return r.update().catch(e=>{swRegistrationError=String(e);swEvents.push({type:"update-error",error:swRegistrationError});});}).catch(e=>{swRegistrationError=String(e&&e.stack||e);swEvents.push({type:"register-error",error:swRegistrationError});runtimeErrors.push("service worker: "+swRegistrationError);});}else{swRegistrationError="navigator.serviceWorker is unavailable";swEvents.push({type:"unsupported"});}
+}catch(e){
+  loadDiagnostics.elapsedMs=loadDiagnostics.elapsedMs??null;
+  loadDiagnostics.error=String(e&&e.stack||e);
+  window.__AHKAM_DATA_READY__=false;
+  window.__AHKAM_LOAD_ERROR__=String(e&&e.stack||e);
+  startupStatus.textContent="بارگذاری کامل انجام نشد: "+String(e&&e.message||e)+" — گزارش فنی را باز کنید.";
+  startupStatus.classList.add("failed");
+}
