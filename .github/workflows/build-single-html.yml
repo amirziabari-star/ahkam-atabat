@@ -1,4 +1,4 @@
-name: Build self-contained PWA HTML
+name: Validate self-contained PWA HTML
 on:
   push:
     branches:
@@ -7,48 +7,46 @@ on:
       - '.github/workflows/build-single-html.yml'
       - 'index.html'
       - 'sw.js'
-      - 'page-images*.js'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  inline-images:
+  validate-single-html:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: pwa-test-2026-12-28
-      - name: Inline page images into index.html
+      - name: Repair newline boundary and validate
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const names = ['page-images-1.js','page-images-2.js','page-images-3.js','page-images-4.js'];
-          const prefix = 'Object.assign(window.PAGE_IMAGES, ';
-          const objects = names.map(name => {
-            const content = fs.readFileSync(name, 'utf8');
-            if (!content.startsWith(prefix) || !content.endsWith(');\n')) {
-              throw new Error('Unexpected image bundle format: ' + name);
-            }
-            return content.slice(prefix.length, -3);
-          });
-          let html = fs.readFileSync('index.html', 'utf8');
-          const start = html.indexOf('function loadPageImages(){');
-          const marker = 'loadPageImages(); // بارگذاری و ذخیرهٔ همهٔ تصاویر صفحات در نخستین اجرای آنلاین';
-          const end = html.indexOf(marker, start);
-          if (start < 0 || end < 0) throw new Error('Could not locate split-image loader');
-          const inline = 'window.PAGE_IMAGES = Object.assign(window.PAGE_IMAGES || {}, ' + objects.join(', ') + ');\n';
-          html = html.slice(0, start) + inline + 'render(); // همه تصاویر در همین سند یکپارچه‌اند\n' + html.slice(end + marker.length);
-          html = html.replaceAll('v13-all-assets', 'v14-single-html');
-          if (html.includes('page-images-') || html.includes('page-images.js')) {
-            throw new Error('A split image loader reference remains');
-          }
-          fs.writeFileSync('index.html', html);
+          import vm from 'node:vm';
+          const path = 'index.html';
+          let html = fs.readFileSync(path, 'utf8');
+          const slash = String.fromCharCode(92);
+          const nl = String.fromCharCode(10);
+          const marker = 'render(); // همه تصاویر در همین سند یکپارچه‌اند';
+          const bad = '});' + slash + 'n' + marker + slash + 'n';
+          const good = '});' + nl + marker + nl;
+          if (html.includes(bad)) html = html.replace(bad, good);
+          if (!html.includes(good)) throw new Error('Inline image object boundary is missing');
+          if (html.includes('page-images-') || html.includes('page-images.js')) throw new Error('Split image loader reference remains');
+          const imageCount = (html.match(/data:image\\//g) || []).length;
+          const recordCount = (html.match(/"answer_id"\\s*:/g) || []).length;
+          if (imageCount !== 66) throw new Error('Expected 66 embedded page images; found ' + imageCount);
+          if (recordCount !== 324) throw new Error('Expected 324 answer records; found ' + recordCount);
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          for (const [i, match] of scripts.entries()) new vm.Script(match[1], {filename: 'inline-script-' + i + '.js'});
+          fs.writeFileSync(path, html);
+          console.log({bytes: Buffer.byteLength(html), imageCount, recordCount, inlineScripts: scripts.length});
           NODE
-          git rm page-images.js page-images-1.js page-images-2.js page-images-3.js page-images-4.js
+          git add index.html
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
-          git commit -m "Build self-contained single-file PWA"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Fix and validate single-file PWA HTML"
+            git push
+          fi
