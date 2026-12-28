@@ -38,8 +38,8 @@ jobs:
           const marker = 'loadPageImages(); // بارگذاری و ذخیرهٔ همهٔ تصاویر صفحات در نخستین اجرای آنلاین';
           const end = html.indexOf(marker, start);
           if (start < 0 || end < 0) throw new Error('Could not locate split-image loader');
-          const inline = 'window.PAGE_IMAGES = Object.assign(window.PAGE_IMAGES || {}, ' + objects.join(', ') + ');\\n';
-          html = html.slice(0, start) + inline + 'render(); // همه تصاویر در همین سند یکپارچه‌اند\\n' + html.slice(end + marker.length);
+          const inline = 'window.PAGE_IMAGES = Object.assign(window.PAGE_IMAGES || {}, ' + objects.join(', ') + ');\n';
+          html = html.slice(0, start) + inline + 'render(); // همه تصاویر در همین سند یکپارچه‌اند\n' + html.slice(end + marker.length);
           html = html.replaceAll('v13-all-assets', 'v14-single-html');
           if (html.includes('page-images-') || html.includes('page-images.js')) {
             throw new Error('A split image loader reference remains');
