@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v8-root-cache';
+const CACHE_NAME = 'ahkam-atabat-pwa-v9-fresh-cache';
 const BASE = self.registration.scope;
 const APP_URL = new URL('./', BASE).href;
 const OPTIONAL_FILES = [
