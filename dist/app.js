@@ -27,7 +27,7 @@ if(!window.__AHKAM_INLINE_REPORT__)reportButton?.addEventListener("click",async(
 if("serviceWorker"in navigator){
   navigator.serviceWorker.addEventListener("message",e=>swEvents.push({type:"worker-message",data:e.data}));
   navigator.serviceWorker.addEventListener("controllerchange",()=>swEvents.push({type:"controllerchange"}));
-  navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-5",{updateViaCache:"none"}).then(r=>{
+  navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-6",{updateViaCache:"none"}).then(r=>{
     swEvents.push({type:"registered",scope:r.scope});
     const w=r.installing||r.waiting||r.active;
     if(w)w.addEventListener("statechange",()=>swEvents.push({type:"worker-state",state:w.state,scriptURL:w.scriptURL}));
@@ -43,7 +43,7 @@ async function loadJson(name,url){
     const response=await fetch(url,{signal:controller.signal});
     loadDiagnostics[name+"Status"]=response.status;
     if(!response.ok)throw Error(name+".json HTTP "+response.status);
-    const cacheCopy=response.clone();const value=await response.json();caches.open('ahkam-atabat-pwa-rebuild-20261228-v3').then(c=>c.put('./'+name+'.json',cacheCopy)).catch(cacheError=>swEvents.push({type:'data-cache-error',name,error:String(cacheError)}));
+    const cacheCopy=response.clone();const value=await response.json();caches.open('ahkam-atabat-pwa-rebuild-20261228-v4').then(c=>c.put('./'+name+'.json',cacheCopy)).catch(cacheError=>swEvents.push({type:'data-cache-error',name,error:String(cacheError)}));
     loadDiagnostics[name+"ElapsedMs"]=Date.now()-started;
     return value;
   }catch(error){
@@ -52,7 +52,7 @@ async function loadJson(name,url){
     throw Error(name+".json: "+String(error&&error.message||error));
   }finally{clearTimeout(timer);}
 }
-[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json?v=20261228-3"),loadJson("images","./images.json?v=20261228-3")]);
+[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json?v=20261228-4"),loadJson("images","./images.json?v=20261228-4")]);
 loadDiagnostics.elapsedMs=Date.now()-loadStarted;
 if(!Array.isArray(RECORDS)||RECORDS.length!==324||Object.keys(PAGE_IMAGES).length!==66)throw Error("Data integrity check failed");
 window.__AHKAM_DATA_READY__=true;

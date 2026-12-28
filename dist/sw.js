@@ -1,4 +1,4 @@
-const CACHE="ahkam-atabat-pwa-rebuild-20261228-v3";
+const CACHE="ahkam-atabat-pwa-rebuild-20261228-v4";
 const CORE=["./index.html","./app.js","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 async function notifyClients(data){for(const client of await self.clients.matchAll({includeUncontrolled:true,type:"window"}))client.postMessage(data);}
 async function store(c,u){let e;for(let i=0;i<2;i++){const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),12000);try{await notifyClients({phase:"asset-start",url:u});const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw Error("HTTP "+r.status+" "+u);await c.put(u,r.clone());await notifyClients({phase:"asset-cached",url:u});return;}catch(x){e=x;await notifyClients({phase:"asset-error",url:u,error:String(x)});await new Promise(r=>setTimeout(r,300*(i+1)));}finally{clearTimeout(timer);}}throw Error("Failed to cache "+u+": "+String(e));}
