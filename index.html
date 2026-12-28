@@ -23,7 +23,7 @@
 <form class="panel" id="searchForm"><div class="filters"><div class="wide"><label for="q">پرسش یا واژه‌های کلیدی</label><input id="q" type="search" placeholder="مثلاً: نماز مسافر در اماکن چهارگانه" autocomplete="off"></div><div><label for="marja">مرجع تقلید</label><select id="marja"><option value="">همه</option></select></div><div><label for="section">بخش</label><select id="section"><option value="">همهٔ بخش‌ها</option></select></div><div class="wide"><label for="topic">موضوع</label><select id="topic"><option value="">همهٔ موضوعات</option></select></div></div><div class="actions"><button class="submit" type="submit">نمایش پاسخ</button><button class="clear" id="reset" type="button">پاک‌کردن جست‌وجو و فیلترها</button><span id="count" aria-live="polite">برای شروع، پرسش خود را بنویسید.</span></div></form>
 <div class="result-nav" id="resultNav" hidden><span>نتایج جست‌وجو</span><button class="clear" id="backToQuestions" type="button">بازگشت به پرسش‌ها</button></div><section id="results" aria-live="polite"><div class="item empty">پس از نوشتن پرسش و زدن دکمهٔ «نمایش پاسخ»، نتایج در این قسمت نمایش داده می‌شوند.</div></section>
 <div class="foot">منبع: «احکام فقهی مورد ابتلا در سفر عتبات عالیات (ویراست سوم)».<br>گردآوری و تدوین: منصور مظاهری.<br>سازندهٔ سامانه: سید حسن ضیاءضیابری</div>
-</main><script>
+</main><button id="ahkamDiagBtn" type="button" style="position:fixed;z-index:99998;left:10px;bottom:10px;background:#173b57;color:#fff;border:0;border-radius:8px;padding:8px 11px;font:12px Tahoma,sans-serif;box-shadow:0 2px 8px #0003">گزارش فنی</button><script>
 (function(){
   const failures=[];
   let panel, output;
@@ -46,10 +46,14 @@
     const style=document.createElement('style');
     style.textContent='#ahkamDiagBtn{position:fixed;z-index:99998;left:10px;bottom:10px;background:#173b57;color:#fff;border:0;border-radius:8px;padding:8px 11px;font:12px Tahoma,sans-serif;box-shadow:0 2px 8px #0003}#ahkamDiagPanel{display:none;position:fixed;z-index:99999;inset:8% 4% auto;max-height:84vh;overflow:auto;background:#fff;color:#202b36;border:2px solid #b44;border-radius:12px;padding:14px;box-shadow:0 4px 24px #0005;direction:rtl;font:13px/1.9 Tahoma,sans-serif}#ahkamDiagPanel button{background:#173b57;color:white;border:0;border-radius:7px;padding:7px 12px;font:inherit}#ahkamDiagPanel pre{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;background:#f3f5f7;padding:10px;border-radius:8px;font:11px/1.5 monospace}';
     document.head.appendChild(style);
-    const btn=document.createElement('button');
-    btn.id='ahkamDiagBtn';btn.type='button';btn.textContent='گزارش فنی';
+    let btn=document.getElementById('ahkamDiagBtn');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.id='ahkamDiagBtn';btn.type='button';btn.textContent='گزارش فنی';
+      btn.style.cssText='position:fixed;z-index:99998;left:10px;bottom:10px;background:#173b57;color:#fff;border:0;border-radius:8px;padding:8px 11px;font:12px Tahoma,sans-serif;box-shadow:0 2px 8px #0003';
+      document.body.appendChild(btn);
+    }
     btn.addEventListener('click',show);
-    document.body.appendChild(btn);
     panel=document.createElement('section');panel.id='ahkamDiagPanel';
     const title=document.createElement('b');title.textContent='گزارش تشخیصی اجرای آفلاین';
     const close=document.createElement('button');close.type='button';close.textContent='بستن';close.style.cssText='float:left';close.addEventListener('click',()=>panel.style.display='none');
