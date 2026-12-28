@@ -51,7 +51,7 @@ async function loadJson(name,url){
     throw Error(name+".json: "+String(error&&error.message||error));
   }finally{clearTimeout(timer);}
 }
-[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json"),loadJson("images","./images.json")]);
+[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json?v=20261228-2"),loadJson("images","./images.json?v=20261228-2")]);
 loadDiagnostics.elapsedMs=Date.now()-loadStarted;
 if(!Array.isArray(RECORDS)||RECORDS.length!==324||Object.keys(PAGE_IMAGES).length!==66)throw Error("Data integrity check failed");
 window.__AHKAM_DATA_READY__=true;
