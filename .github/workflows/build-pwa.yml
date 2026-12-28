@@ -24,7 +24,7 @@ jobs:
         run: node build-pwa.mjs
       - name: Validate JavaScript and complete package
         run: |
-          node --check dist/app.js
+          node --input-type=module --check < dist/app.js
           node --check dist/sw.js
           node --check build-pwa.mjs
           node - <<'NODE'
