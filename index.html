@@ -106,7 +106,7 @@
     });
     paint();
     try{
-      const response=await timed(()=>fetch('./sw.js?v=12-runtime-cache',{cache:'no-store'}),10000,'SW fetch');
+      const response=await timed(()=>fetch('./sw.js?v=v13-all-assets',{cache:'no-store'}),10000,'SW fetch');
       add('SW script fetch: '+response.status+' | type: '+(response.headers.get('content-type')||'')+' | bytes: '+(response.headers.get('content-length')||'unknown'));
       const body=await timed(()=>response.text(),4500,'SW response body');
       add('SW script version: '+((body.match(/CACHE_NAME\s*=\s*['"]([^'"]+)/)||[])[1]||'not detected'));
@@ -465,20 +465,20 @@ $('searchForm').addEventListener('submit',e=>{e.preventDefault();render();$('res
 $('helpToggle').addEventListener('click',()=>{const open=!$('help').classList.contains('open');$('help').classList.toggle('open',open);$('help').setAttribute('aria-hidden',String(!open));$('helpToggle').setAttribute('aria-expanded',String(open))});
 
 function loadPageImages(){if(window.PAGE_IMAGES_LOADING||Object.keys(window.PAGE_IMAGES||{}).length)return;window.PAGE_IMAGES_LOADING=true;const s=document.createElement('script');s.src='./page-images.js';s.async=true;s.onload=()=>{(window.PAGE_IMAGES_READY||Promise.resolve()).then(()=>{window.PAGE_IMAGES_LOADING=false;render()}).catch(e=>{window.PAGE_IMAGES_LOADING=false;console.warn(e)})};s.onerror=()=>{window.PAGE_IMAGES_LOADING=false;console.warn('تصاویر صفحات بارگذاری نشدند')};document.head.appendChild(s)}
+loadPageImages(); // بارگذاری و ذخیرهٔ همهٔ تصاویر صفحات در نخستین اجرای آنلاین
 </script><script>
 if('serviceWorker' in navigator){
+  const current=navigator.serviceWorker.controller;
+  if(!current||!current.scriptURL.includes('v13-all-assets')){
+    let reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(!reloaded&&navigator.serviceWorker.controller){reloaded=true;location.reload();}
+    },{once:true});
+  }
   window.__ahkamSwRegistrationState='starting';
-  window.__ahkamSwRegistrationPromise=navigator.serviceWorker.register('./sw.js?v=12-runtime-cache',{updateViaCache:'none'}).then(async reg=>{
+  window.__ahkamSwRegistrationPromise=navigator.serviceWorker.register('./sw.js?v=v13-all-assets',{updateViaCache:'none'}).then(reg=>{
     window.__ahkamSwRegistration=reg;
     window.__ahkamSwRegistrationState='registered';
-    reg.addEventListener('updatefound',()=>{
-      const worker=reg.installing;
-      if(worker) worker.addEventListener('statechange',()=>{
-        window.__ahkamSwLastWorkerState=worker.state;
-        if(worker.state==='redundant'&&window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW install','worker became redundant; inspect install/cache failure');
-      });
-    });
-    await reg.update().catch(e=>{window.__ahkamSwUpdateError=e.stack||e.message||String(e);if(window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW update',window.__ahkamSwUpdateError);});
     return reg;
   }).catch(e=>{
     window.__ahkamSwRegistrationState='failed';
@@ -487,5 +487,4 @@ if('serviceWorker' in navigator){
     if(window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW registration failed',window.__ahkamSwRegistrationError);
     throw e;
   });
-}
-</script></body></html>
+}</script></body></html>
