@@ -49,8 +49,9 @@ h1{font-size:20px;margin-top:0}.status{padding:12px;border-radius:9px;background
   if(imageCount!==66)throw new Error('تعداد مسیرهای تصویر '+imageCount+' است؛ انتظار ۶۶ مورد بود.');
   say('مرحله ۱ موفق.\nanswers.json: '+answers.bytes+' بایت، HTTP '+answers.status+'، '+answers.ms+' ms\nimages.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest.ms+' ms\nتعداد مسیر تصاویر: '+imageCount+'\nمرحله ۲: دریافت ۶۶ تصویر…');
   const entries=Object.entries(index);
-  let cursor=0,loaded=0,totalBytes=0;
+  let cursor=0,loaded=0,totalBytes=0,completed=0;
   const failed=[];
+  function progress(){say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد\nفهرست تصاویر: '+imageCount+' مورد\nمرحله ۲: '+loaded+' از ۶۶ تصویر موفق\nبررسی‌شده: '+completed+' از ۶۶\nناموفق: '+failed.length+'\nحجم تصاویر موفق: '+totalBytes+' بایت');}
   async function worker(){
    while(true){
     const i=cursor++;
@@ -64,8 +65,8 @@ h1{font-size:20px;margin-top:0}.status{padding:12px;border-radius:9px;background
      const bytes=await item.arrayBuffer();
      if(!bytes.byteLength)throw new Error('فایل خالی است');
      totalBytes+=bytes.byteLength;loaded++;
-     say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد\nفهرست تصاویر: '+imageCount+' مورد\nمرحله ۲: '+loaded+' از ۶۶ تصویر دریافت شد\nحجم تصاویر: '+totalBytes+' بایت');
     }catch(e){failed.push({page,path,error:String(e)});}
+    finally{completed++;progress();}
    }
   }
   await Promise.all(Array.from({length:4},()=>worker()));
