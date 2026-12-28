@@ -30,47 +30,49 @@ jobs:
 
           let html = fs.readFileSync('index.html', 'utf8');
           const assignment = 'window.PAGE_IMAGES = Object.assign(window.PAGE_IMAGES || {}, ';
-          const start = html.indexOf(assignment);
-          const marker = '\nrender(); // همه تصاویر در همین سند یکپارچه‌اند';
-          const end = html.indexOf(marker, start);
-          if (start < 0 || end < 0) throw new Error('Could not isolate original image payload.');
-
-          const rawMap = html.slice(start + assignment.length, end);
-          const entries = [...rawMap.matchAll(/"(\d+)"\s*:\s*"(data:image\/[^"]+)"/g)].map(m => [m[1], m[2]]);
-          if (entries.length !== 66 || new Set(entries.map(x => x[0])).size !== 66) {
-            throw new Error('Expected 66 unique page images; found ' + entries.length);
-          }
-          if (entries.some(([page, src]) => !src.startsWith('data:image/jpeg;base64,'))) {
-            throw new Error('Unexpected image encoding.');
-          }
-
-          const inertBlocks = entries.map(([page, src]) =>
-            '<script type="application/json" id="page-image-' + page + '">' +
-            JSON.stringify(src) + '</script>'
-          ).join('\n');
-
-          const lazyProxy = \`window.PAGE_IMAGES = new Proxy(Object.create(null), {
-            get(target, page) {
-              if (typeof page !== 'string') return undefined;
-              if (Object.prototype.hasOwnProperty.call(target, page)) return target[page];
-              const node = document.getElementById('page-image-' + page);
-              if (!node) return undefined;
-              try {
-                const src = JSON.parse(node.textContent);
-                target[page] = src;
-                return src;
-              } catch (error) {
-                console.error('تصویر صفحه خوانده نشد:', page, error);
-                return undefined;
-              }
+          if (html.includes(assignment)) {
+            const start = html.indexOf(assignment);
+            const marker = '\nrender(); // همه تصاویر در همین سند یکپارچه‌اند';
+            const end = html.indexOf(marker, start);
+            if (start < 0 || end < 0) throw new Error('Could not isolate original image payload.');
+            const rawMap = html.slice(start + assignment.length, end);
+            const entries = [...rawMap.matchAll(/"(\d+)"\s*:\s*"(data:image\/[^"]+)"/g)].map(m => [m[1], m[2]]);
+            if (entries.length !== 66 || new Set(entries.map(x => x[0])).size !== 66) {
+              throw new Error('Expected 66 unique page images; found ' + entries.length);
             }
-          });
-          render(); // تصاویر هر صفحه فقط هنگام نیاز از دادهٔ غیر اجرایی خوانده می‌شوند\`;
-
-          html = html.slice(0, start) + lazyProxy + html.slice(end + marker.length);
-          const appMarker = '<script>\nconst RECORDS=';
-          if (!html.includes(appMarker)) throw new Error('Main app script marker missing.');
-          if (!html.includes('id="page-image-15"')) html = html.replace(appMarker, inertBlocks + '\n' + appMarker);
+            if (entries.some(([page, src]) => !src.startsWith('data:image/jpeg;base64,'))) {
+              throw new Error('Unexpected image encoding.');
+            }
+            const inertBlocks = entries.map(([page, src]) =>
+              '<script type="application/json" id="page-image-' + page + '">' +
+              JSON.stringify(src) + '</script>'
+            ).join('\n');
+            const lazyProxy = [
+              'window.PAGE_IMAGES = new Proxy(Object.create(null), {',
+              '  get(target, page) {',
+              "    if (typeof page !== 'string') return undefined;",
+              '    if (Object.prototype.hasOwnProperty.call(target, page)) return target[page];',
+              "    const node = document.getElementById('page-image-' + page);",
+              '    if (!node) return undefined;',
+              '    try {',
+              '      const src = JSON.parse(node.textContent);',
+              '      target[page] = src;',
+              '      return src;',
+              '    } catch (error) {',
+              "      console.error('تصویر صفحه خوانده نشد:', page, error);",
+              '      return undefined;',
+              '    }',
+              '  }',
+              '});',
+              'render(); // تصاویر هر صفحه فقط هنگام نیاز از دادهٔ غیر اجرایی خوانده می‌شوند'
+            ].join('\n');
+            html = html.slice(0, start) + lazyProxy + html.slice(end + marker.length);
+            const appMarker = '<script>\nconst RECORDS=';
+            if (!html.includes(appMarker)) throw new Error('Main app script marker missing.');
+            html = html.replace(appMarker, inertBlocks + '\n' + appMarker);
+          } else if (!html.includes('new Proxy(Object.create(null)')) {
+            throw new Error('Neither original image payload nor transformed lazy-image data was found.');
+          }
 
           html = html.replace(
             "if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',makePanel,{once:true}); else makePanel();",
@@ -99,48 +101,49 @@ jobs:
           const recordCount = (html.match(/"answer_id"\s*:/g) || []).length;
           if (imageCount !== 66 || recordCount !== 324) throw new Error('Image or answer record count changed.');
           if (!html.includes('new Proxy(Object.create(null)')) throw new Error('Lazy image accessor is missing.');
-
           const scripts = [...html.matchAll(/<script(?![^>]*type=["']application\/json["'])[^>]*>([\s\S]*?)<\/script>/gi)];
           for (const [i, match] of scripts.entries()) new vm.Script(match[1], {filename: 'inline-script-' + i + '.js'});
           if (scripts.some(m => m[1].includes('data:image/'))) throw new Error('Image data remains inside executable JavaScript.');
           if (html.includes('v14-single-html') || html.includes("register('./sw.js?")) throw new Error('Old service worker reference remains.');
 
-          const sw = \`const CACHE_NAME = 'ahkam-atabat-pwa-v15-lazy-images';
-          self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
-          self.addEventListener('activate', event => {
-            event.waitUntil((async () => {
-              const keys = await caches.keys();
-              await Promise.all(keys.filter(key => key.startsWith('ahkam-atabat-pwa-') && key !== CACHE_NAME).map(key => caches.delete(key)));
-              await self.clients.claim();
-            })());
-          });
-          self.addEventListener('fetch', event => {
-            const request = event.request;
-            if (request.method !== 'GET') return;
-            const url = new URL(request.url);
-            if (url.origin !== self.location.origin || url.pathname.endsWith('/sw-v15.js')) return;
-            event.respondWith((async () => {
-              const cache = await caches.open(CACHE_NAME);
-              const isNavigation = request.mode === 'navigate';
-              const appUrl = new URL('./', self.registration.scope).href;
-              try {
-                const response = await fetch(request);
-                if (response && response.ok && response.type === 'basic') {
-                  await cache.put(request, response.clone());
-                  if (isNavigation) await cache.put(appUrl, response.clone());
-                }
-                return response;
-              } catch (error) {
-                const cached = await cache.match(request);
-                if (cached) return cached;
-                if (isNavigation) {
-                  const app = await cache.match(appUrl);
-                  if (app) return app;
-                }
-                throw error;
-              }
-            })());
-          });\`;
+          const sw = [
+            "const CACHE_NAME = 'ahkam-atabat-pwa-v15-lazy-images';",
+            "self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });",
+            'self.addEventListener(\\'activate\\', event => {',
+            '  event.waitUntil((async () => {',
+            '    const keys = await caches.keys();',
+            '    await Promise.all(keys.filter(key => key.startsWith(\\'ahkam-atabat-pwa-\\') && key !== CACHE_NAME).map(key => caches.delete(key)));',
+            '    await self.clients.claim();',
+            '  })());',
+            '});',
+            'self.addEventListener(\\'fetch\\', event => {',
+            '  const request = event.request;',
+            "  if (request.method !== 'GET') return;",
+            '  const url = new URL(request.url);',
+            "  if (url.origin !== self.location.origin || url.pathname.endsWith('/sw-v15.js')) return;",
+            '  event.respondWith((async () => {',
+            '    const cache = await caches.open(CACHE_NAME);',
+            "    const isNavigation = request.mode === 'navigate';",
+            "    const appUrl = new URL('./', self.registration.scope).href;",
+            '    try {',
+            '      const response = await fetch(request);',
+            "      if (response && response.ok && response.type === 'basic') {",
+            '        await cache.put(request, response.clone());',
+            '        if (isNavigation) await cache.put(appUrl, response.clone());',
+            '      }',
+            '      return response;',
+            '    } catch (error) {',
+            '      const cached = await cache.match(request);',
+            '      if (cached) return cached;',
+            '      if (isNavigation) {',
+            '        const app = await cache.match(appUrl);',
+            '        if (app) return app;',
+            '      }',
+            '      throw error;',
+            '    }',
+            '  })());',
+            '});'
+          ].join('\n');
           new vm.Script(sw, {filename: 'sw-v15.js'});
           fs.writeFileSync('index.html', html);
           fs.writeFileSync('sw-v15.js', sw);
@@ -158,7 +161,6 @@ jobs:
           import fs from 'node:fs';
           import http from 'node:http';
           import { chromium } from 'playwright';
-
           const html = fs.readFileSync('index.html');
           const sw = fs.readFileSync('sw-v15.js');
           const server = http.createServer((req, res) => {
