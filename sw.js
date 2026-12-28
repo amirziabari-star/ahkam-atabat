@@ -1,5 +1,5 @@
 /* Single-document offline shell for سامانه جامع احکام عتبات. */
-const CACHE_NAME = 'ahkam-atabat-singlefile-v1-20261228';
+const CACHE_NAME = 'ahkam-atabat-singlefile-v2-20261229';
 const APP_ROOT = new URL('./', self.registration.scope).href;
 const SHELL = [
   APP_ROOT,
