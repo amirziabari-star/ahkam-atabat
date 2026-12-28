@@ -47,11 +47,7 @@ h1{font-size:20px;margin-top:0}.status{padding:12px;border-radius:9px;background
   try{const a=JSON.parse(answers.body);answerCount=Array.isArray(a)?a.length:(a.records?.length??Object.keys(a).length);}catch(e){throw new Error('ساختار answers.json قابل تجزیه نیست: '+String(e));}
   try{index=JSON.parse(manifest.body);imageCount=Object.keys(index).length;}catch(e){throw new Error('images.json قابل تجزیه نیست: '+String(e));}
   if(imageCount!==66)throw new Error('تعداد مسیرهای تصویر '+imageCount+' است؛ انتظار ۶۶ مورد بود.');
-  say('مرحله ۱ موفق.
-answers.json: '+answers.bytes+' بایت، HTTP '+answers.status+'، '+answers.ms+' ms
-images.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest.ms+' ms
-تعداد مسیر تصاویر: '+imageCount+'
-مرحله ۲: دریافت ۶۶ تصویر…');
+  say('مرحله ۱ موفق.\nanswers.json: '+answers.bytes+' بایت، HTTP '+answers.status+'، '+answers.ms+' ms\nimages.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest.ms+' ms\nتعداد مسیر تصاویر: '+imageCount+'\nمرحله ۲: دریافت ۶۶ تصویر…');
   const entries=Object.entries(index);
   let cursor=0,loaded=0,totalBytes=0;
   const failed=[];
@@ -68,10 +64,7 @@ images.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest
      const bytes=await item.arrayBuffer();
      if(!bytes.byteLength)throw new Error('فایل خالی است');
      totalBytes+=bytes.byteLength;loaded++;
-     say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد
-فهرست تصاویر: '+imageCount+' مورد
-مرحله ۲: '+loaded+' از ۶۶ تصویر دریافت شد
-حجم تصاویر: '+totalBytes+' بایت');
+     say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد\nفهرست تصاویر: '+imageCount+' مورد\nمرحله ۲: '+loaded+' از ۶۶ تصویر دریافت شد\nحجم تصاویر: '+totalBytes+' بایت');
     }catch(e){failed.push({page,path,error:String(e)});}
    }
   }
