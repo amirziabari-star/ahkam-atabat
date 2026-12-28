@@ -189,6 +189,7 @@ jobs:
             );
             await page.locator('#ahkamDiagBtn').click();
             await page.locator('#ahkamDiagPanel').waitFor({state:'visible', timeout:5000});
+            await page.locator('#ahkamDiagPanel button').first().click();
             await page.locator('#q').fill('اختلاط زن و مرد حرم');
             await page.locator('#searchForm button[type="submit"]').click();
             await page.waitForFunction(
