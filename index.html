@@ -55,7 +55,24 @@
     const close=document.createElement('button');close.type='button';close.textContent='بستن';close.style.cssText='float:left';close.addEventListener('click',()=>panel.style.display='none');
     output=document.createElement('pre');
     const note=document.createElement('p');note.textContent='اگر سامانه در حالت آفلاین کار نکرد، از همین گزارش عکس بگیر و بفرست.';
-    panel.append(close,title,note,output);document.body.appendChild(panel);
+    const copy=document.createElement('button');copy.type='button';copy.textContent='کپی گزارش';copy.style.cssText='margin:10px 0 0 8px';copy.addEventListener('click',async()=>{
+      const report=output.textContent||'گزارش خالی است';
+      try{
+        await navigator.clipboard.writeText(report);
+        copy.textContent='کپی شد ✓';
+        setTimeout(()=>copy.textContent='کپی گزارش',1800);
+      }catch(err){
+        try{
+          const area=document.createElement('textarea');area.value=report;
+          area.style.cssText='position:fixed;opacity:0;left:-9999px;top:0';
+          document.body.appendChild(area);area.focus();area.select();
+          const ok=document.execCommand('copy');area.remove();
+          copy.textContent=ok?'کپی شد ✓':'متن را انتخاب و کپی کن';
+          setTimeout(()=>copy.textContent='کپی گزارش',2200);
+        }catch(e){copy.textContent='کپی خودکار ممکن نشد';}
+      }
+    });
+    panel.append(close,title,note,output,copy);document.body.appendChild(panel);
   }
   async function refresh(){
     if(!output) return;
