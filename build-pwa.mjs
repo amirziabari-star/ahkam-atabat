@@ -1,15 +1,9 @@
 import fs from 'node:fs';
-const OUT='dist';fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});
-const dataSource=fs.readFileSync('data-source.html','utf8');
-const rec=dataSource.match(/const RECORDS=(\[.*?\]);/s);
-if(!rec)throw Error('Approved answer records block not found');
-const records=JSON.parse(rec[1]);
-const found=[...dataSource.matchAll(/"(\d+)":"(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"/g)];
-const pages=Object.fromEntries(found.map(x=>[x[1],x[2]]));
-if(records.length!==324||Object.keys(pages).length!==66)throw Error('Source integrity mismatch: '+records.length+' records, '+Object.keys(pages).length+' images');
-fs.writeFileSync(OUT+'/answers.json',JSON.stringify(records));fs.mkdirSync(OUT+'/images',{recursive:true});
-const map={};for(const [p,u] of Object.entries(pages)){const x=u.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);const b=Buffer.from(x[1],'base64');if(b.length<1000||b[0]!==255||b[1]!==216)throw Error('Corrupt JPEG '+p);const f='page-'+p+'.jpg';fs.writeFileSync(OUT+'/images/'+f,b);map[p]='./images/'+f;}
-fs.writeFileSync(OUT+'/images.json',JSON.stringify(map));
+const OUT='dist';
+const records=JSON.parse(fs.readFileSync(OUT+'/answers.json','utf8'));
+const map=JSON.parse(fs.readFileSync(OUT+'/images.json','utf8'));
+if(records.length!==324||Object.keys(map).length!==66)throw Error('Source integrity mismatch');
+for(const [p,u] of Object.entries(map)){const file=OUT+'/'+u.replace(/^\.\//,'');const bytes=fs.readFileSync(file);if(bytes.length<1000||bytes[0]!==255||bytes[1]!==216)throw Error('Corrupt JPEG '+p);}
 const shell=fs.readFileSync('shell.html','utf8');
 const wrapped=fs.readFileSync('app-source.html','utf8');
 const sm=wrapped.match(/<script>([\s\S]*?)<\/script>/);if(!sm)throw Error('Approved app logic not found');
@@ -26,6 +20,6 @@ const manifest={name:'سامانه جامع احکام عتبات',short_name:'�
 fs.writeFileSync(OUT+'/manifest.webmanifest',JSON.stringify(manifest,null,2));
 const sw='const CACHE="ahkam-atabat-pwa-rebuild-20261228-v1";\nconst CORE=["./","./index.html","./app.js","./answers.json","./images.json","./manifest.webmanifest","./icon-192.png","./icon-512.png"];\nasync function store(c,u){let e;for(let i=0;i<3;i++){try{const r=await fetch(u,{cache:"reload"});if(!r.ok)throw Error("HTTP "+r.status+" "+u);await c.put(u,r.clone());return;}catch(x){e=x;await new Promise(r=>setTimeout(r,300*(i+1)));}}throw e;}\nasync function pool(a,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,a.length)},async()=>{while(i<a.length)await fn(a[i++]);}));}\nself.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await pool(CORE,3,u=>store(c,u));const im=await(await c.match("./images.json")).json();await pool(Object.values(im),4,u=>store(c,u));await self.skipWaiting();})()));\nself.addEventListener("activate",e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("ahkam-atabat-pwa-")&&n!==CACHE)await caches.delete(n);await self.clients.claim();})()));\nself.addEventListener("fetch",e=>{const q=e.request;if(q.method!=="GET"||new URL(q.url).origin!==self.location.origin||new URL(q.url).pathname.endsWith("/sw.js"))return;e.respondWith((async()=>{const c=await caches.open(CACHE),hit=await c.match(q,{ignoreSearch:true});if(q.mode==="navigate"){try{const r=await fetch(q);if(r.ok)await c.put("./index.html",r.clone());return r;}catch{const r=await c.match("./index.html");if(r)return r;throw Error("Offline shell unavailable");}}if(hit)return hit;const r=await fetch(q);if(r.ok&&r.type==="basic")await c.put(q,r.clone());return r;})());});';
 fs.writeFileSync(OUT+'/sw.js',sw);
-console.log(JSON.stringify({records:records.length,images:Object.keys(pages).length}));
+console.log(JSON.stringify({records:records.length,images:Object.keys(map).length}));
 
 // Rebuild trigger: publish only dist/ assets.

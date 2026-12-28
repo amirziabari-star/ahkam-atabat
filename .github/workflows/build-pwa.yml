@@ -3,7 +3,6 @@ on:
   push:
     branches: [pwa-rebuild-2026-12-28]
     paths:
-      - data-source.html
       - shell.html
       - app-source.html
       - build-pwa.mjs
