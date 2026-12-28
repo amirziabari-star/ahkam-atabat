@@ -1,81 +1,26 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>آزمایش تشخیصی دریافت داده‌ها و تصاویر</title>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>سامانه جامع احکام عتبات - نسخه نهایی</title>
 <style>
-body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:20px;line-height:2}
-.box{max-width:780px;margin:20px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:20px}
-h1{font-size:20px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
-.muted{color:#60717d;font-size:12px}
-</style>
-</head>
-<body>
-<main class="box">
-<h1>آزمایش تشخیصی دریافت داده‌ها و تصاویر</h1>
-<p>این آزمایش فقط دریافت دو فایل JSON و سپس ۶۶ تصویر را بررسی می‌کند. هیچ سرویس‌ورکر یا ذخیره‌سازی آفلاین فعال نیست.</p>
-<div id="status" class="status">آماده‌سازی آزمون…</div>
-<p class="muted">لطفاً صفحه را باز نگه دارید تا نتیجه نهایی نمایش داده شود.</p>
-</main>
-<script>
-(async()=>{
- const el=document.getElementById('status');
- const started=performance.now();
- const elapsed=()=>Math.round(performance.now()-started);
- const say=s=>{el.textContent=s};
- const timeout=(promise,ms,label)=>Promise.race([
-  promise,
-  new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' بیش از '+ms+' میلی‌ثانیه طول کشید')),ms))
- ]);
- async function getText(url,label){
-  const t=performance.now();
-  const response=await timeout(fetch(url,{cache:'no-store'}),45000,label+'؛ انتظار پاسخ سرور');
-  const body=await timeout(response.text(),45000,label+'؛ خواندن متن پاسخ');
-  return {url,status:response.status,ok:response.ok,type:response.headers.get('content-type')||'',bytes:new TextEncoder().encode(body).length,ms:Math.round(performance.now()-t),body};
- }
- try{
-  say('مرحله ۱: دریافت answers.json و images.json به‌صورت هم‌زمان…');
-  const [answers,manifest]=await Promise.all([
-   getText('./answers.json','answers.json'),
-   getText('./images.json','images.json')
-  ]);
-  let answerCount=null,imageCount=null,index;
-  if(!answers.ok)throw new Error('answers.json: HTTP '+answers.status);
-  if(!manifest.ok)throw new Error('images.json: HTTP '+manifest.status);
-  try{const a=JSON.parse(answers.body);answerCount=Array.isArray(a)?a.length:(a.records?.length??Object.keys(a).length);}catch(e){throw new Error('ساختار answers.json قابل تجزیه نیست: '+String(e));}
-  try{index=JSON.parse(manifest.body);imageCount=Object.keys(index).length;}catch(e){throw new Error('images.json قابل تجزیه نیست: '+String(e));}
-  if(imageCount!==66)throw new Error('تعداد مسیرهای تصویر '+imageCount+' است؛ انتظار ۶۶ مورد بود.');
-  say('مرحله ۱ موفق.\nanswers.json: '+answers.bytes+' بایت، HTTP '+answers.status+'، '+answers.ms+' ms\nimages.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest.ms+' ms\nتعداد مسیر تصاویر: '+imageCount+'\nمرحله ۲: دریافت ۶۶ تصویر…');
-  const entries=Object.entries(index);
-  let cursor=0,loaded=0,totalBytes=0,completed=0;
-  const failed=[];
-  function progress(){say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد\nفهرست تصاویر: '+imageCount+' مورد\nمرحله ۲: '+loaded+' از ۶۶ تصویر موفق\nبررسی‌شده: '+completed+' از ۶۶\nناموفق: '+failed.length+'\nحجم تصاویر موفق: '+totalBytes+' بایت');}
-  async function worker(){
-   while(true){
-    const i=cursor++;
-    if(i>=entries.length)return;
-    const [page,path]=entries[i];
-    try{
-     const item=await timeout(fetch(path,{cache:'no-store'}),30000,'تصویر صفحه '+page);
-     if(!item.ok)throw new Error('HTTP '+item.status);
-     const type=item.headers.get('content-type')||'';
-     if(!type.toLowerCase().includes('image/'))throw new Error('نوع محتوا: '+type);
-     const bytes=await item.arrayBuffer();
-     if(!bytes.byteLength)throw new Error('فایل خالی است');
-     totalBytes+=bytes.byteLength;loaded++;
-    }catch(e){failed.push({page,path,error:String(e)});}
-    finally{completed++;progress();}
-   }
-  }
-  await Promise.all(Array.from({length:4},()=>worker()));
-  const result={status:failed.length?'ناموفق':'موفق',answers:{http:answers.status,contentType:answers.type,bytes:answers.bytes,records:answerCount,elapsedMs:answers.ms},manifest:{http:manifest.status,contentType:manifest.type,bytes:manifest.bytes,images:imageCount,elapsedMs:manifest.ms},images:{loaded,failed,totalBytes,failures:failed.slice(0,12)},totalElapsedMs:elapsed()};
-  say('پایان آزمون: '+result.status+'\n'+JSON.stringify(result,null,2));
- }catch(e){
-  say('آزمون متوقف شد\nخطا: '+String(e)+'\nزمان سپری‌شده: '+elapsed()+' میلی‌ثانیه');
- }
-})();
-</script>
-</body>
-</html>
+:root{font-family:Tahoma,"Vazirmatn",sans-serif;color:#202b36;background:#f4f6f8}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1120px;margin:auto;padding:18px}.top{background:#173b57;color:white;padding:20px 22px;border-radius:16px;position:relative}.top h1{font-size:24px;margin:0 0 7px;line-height:1.6}.creator{font-size:15px;font-weight:500;color:#e3edf5;margin:0 0 8px;line-height:1.8}.subtitle{margin:0;color:#dbe8f1;line-height:1.9;font-size:13px}.helpbtn{position:absolute;left:18px;top:18px;border:1px solid #b9ccda;background:#ffffff16;color:white;border-radius:9px;padding:8px 13px;font:inherit;cursor:pointer}.source-credit{margin:12px 0 16px;padding:10px 14px;background:#fff;border:1px solid #e1e6eb;border-radius:11px;line-height:1.9;font-size:13px;color:#344656}.source-note{font-size:11px;color:#71808d}.panel{padding:14px;margin:14px 0}.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}label{font-size:12px;color:#526170;display:block;margin:0 0 6px}input,select{width:100%;padding:11px;border:1px solid #cbd4dc;border-radius:9px;background:#fff;font:inherit;font-size:14px}.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.submit{border:0;background:#173b57;color:white;padding:11px 20px;border-radius:9px;font:inherit;cursor:pointer}.clear{border:0;background:#e8eef3;padding:10px 14px;border-radius:9px;font:inherit;cursor:pointer}.submit:focus,.clear:focus,.helpbtn:focus,input:focus,select:focus{outline:3px solid #8db6d2;outline-offset:2px}#count{color:#5c6975;font-size:13px;flex:1}.item{padding:15px;margin:10px 0}.result-group-heading{font-size:16px;line-height:1.8;margin:22px 0 8px;padding:10px 12px;border-right:4px solid #71869a;background:#eef3f7;border-radius:8px}.meta{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}.tag{font-size:11px;background:#edf2f6;color:#415466;padding:5px 8px;border-radius:20px}.tag.warn{background:#fff1d8;color:#80520b}.item h3{font-size:16px;margin:8px 0;line-height:1.7}.answer{font-size:14px;line-height:2.1;white-space:pre-wrap;background:#fff8d9;border-right:4px solid #d6a900;border-radius:8px;padding:12px 14px;margin-top:8px}.result-nav[hidden]{display:none}.result-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:10px 12px;background:#fff;border:1px solid #e1e6eb;border-radius:10px;color:#344656;font-size:13px;scroll-margin-top:12px}#results{scroll-margin-top:12px}#searchForm{scroll-margin-top:12px}mark.hit{background:#ffe58a;color:#342800;padding:0 2px;border-radius:3px}.small{font-size:12px;color:#64717e;line-height:1.8;margin-top:10px}.pages{border-top:1px solid #edf0f2;margin-top:12px;padding-top:10px;font-size:12px;color:#4b5c6a;line-height:1.9}.empty{padding:28px;text-align:center;color:#667482}.foot{font-size:12px;color:#65717d;line-height:1.9;padding:12px}.helpbox{display:none;background:white;border:1px solid #dce4eb;border-radius:13px;padding:16px;margin:14px 0;line-height:2}.helpbox.open{display:block}.helpbox h2{font-size:17px;margin:0 0 8px}.helpbox p{margin:7px 0}.helpcreator{font-weight:bold;color:#173b57}@media(max-width:760px){.wrap{padding:12px}.filters{grid-template-columns:1fr 1fr}.filters .wide{grid-column:1/-1}.top{padding:56px 16px 16px}.top h1{font-size:20px}.helpbtn{top:12px;left:12px}}@media(max-width:420px){.filters{grid-template-columns:1fr}}
+
+.source-visuals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
+.source-page{margin:0;padding:10px;background:#f7f9fb;border:1px solid #dfe5eb;border-radius:10px;min-width:0}
+.source-page figcaption{font-size:12px;color:#46596a;margin:0 0 8px;font-weight:600}
+.page-frame{position:relative;width:100%;line-height:0;background:#fff;border:1px solid #e3e7eb;overflow:hidden}
+.page-frame img{display:block;width:100%;height:auto}
+.page-highlight{position:absolute;border:3px solid #e0a400;background:rgba(255,221,82,.16);box-shadow:0 0 0 1px rgba(255,255,255,.9);pointer-events:none}
+.page-warning{font-size:11px;color:#875b15;line-height:1.8;margin-top:7px}
+@media(max-width:600px){.source-visuals{grid-template-columns:1fr}.source-page{padding:8px}}
+
+</style></head><body><main class="wrap">
+<header class="top"><button class="helpbtn" id="helpToggle" type="button" aria-expanded="false" aria-controls="help">راهنما</button><h1>سامانه جامع احکام عتبات</h1><p class="creator">سازنده: سید حسن ضیاءضیابری</p><p class="subtitle">جست‌وجو و بازیابی احکام فقهی سفر عتبات</p></header>
+<section class="source-credit">
+  <div><b>منبع فقهی:</b> احکام فقهی مورد ابتلا در سفر عتبات عالیات (ویراست سوم)</div>
+  <div><b>گردآوری و تدوین:</b> منصور مظاهری</div>
+</section>
+<section class="helpbox" id="help" aria-hidden="true"><h2>راهنمای استفاده از سامانه</h2><p>۱. پرسش یا چند واژهٔ مهم آن را در کادر جست‌وجو بنویسید.</p><p>۲. دکمهٔ «نمایش پاسخ» را بزنید تا جست‌وجو اجرا و پاسخ‌های مرتبط نمایش داده شوند.</p><p>۳. برای محدود کردن نتایج می‌توانید مرجع تقلید، بخش و موضوع را انتخاب کنید و دوباره «نمایش پاسخ» را بزنید.</p><p>۴. سامانه متن احکام موجود در بانک را جست‌وجو می‌کند؛ این نسخه هنوز یک پاسخ‌گوی هوشمند برای استنباط یا پاسخ‌سازی از پرسش‌های آزاد نیست. اگر نتیجه‌ای یافت نشد، واژه‌های اصلی و کوتاه‌تر پرسش را امتحان کنید.</p><p>۵. احکام فاقد انتساب با عنوان «بدون انتساب» نمایش داده می‌شوند و نام مرجعی برای آن‌ها ساخته نمی‌شود.</p><p class="helpcreator">سازنده سامانه: سید حسن ضیاءضیابری</p></section>
+
+<form class="panel" id="searchForm"><div class="filters"><div class="wide"><label for="q">پرسش یا واژه‌های کلیدی</label><input id="q" type="search" placeholder="مثلاً: نماز مسافر در اماکن چهارگانه" autocomplete="off"></div><div><label for="marja">مرجع تقلید</label><select id="marja"><option value="">همه</option></select></div><div><label for="section">بخش</label><select id="section"><option value="">همهٔ بخش‌ها</option></select></div><div class="wide"><label for="topic">موضوع</label><select id="topic"><option value="">همهٔ موضوعات</option></select></div></div><div class="actions"><button class="submit" type="submit">نمایش پاسخ</button><button class="clear" id="reset" type="button">پاک‌کردن جست‌وجو و فیلترها</button><span id="count" aria-live="polite">برای شروع، پرسش خود را بنویسید.</span></div></form>
+<div class="result-nav" id="resultNav" hidden><span>نتایج جست‌وجو</span><button class="clear" id="backToQuestions" type="button">بازگشت به پرسش‌ها</button></div><section id="results" aria-live="polite"><div class="item empty">پس از نوشتن پرسش و زدن دکمهٔ «نمایش پاسخ»، نتایج در این قسمت نمایش داده می‌شوند.</div></section>
+<div class="foot">منبع: «احکام فقهی مورد ابتلا در سفر عتبات عالیات (ویراست سوم)».<br>گردآوری و تدوین: منصور مظاهری.<br>سازندهٔ سامانه: سید حسن ضیاءضیابری</div>
+</main><script src="./app.js" defer></script></body></html>
