@@ -36,18 +36,37 @@ __ahkam$('reset')?.addEventListener('click',()=>{
 });
 (async function(){
   const initialStatus=document.getElementById('count');
+  let loadStage='شروع بارگذاری';
+  const showLoadStatus=message=>{if(initialStatus)initialStatus.textContent=message;};
+  const fetchJsonWithTimeout=async(path,label)=>{
+    loadStage='دریافت '+label;
+    showLoadStatus('در حال '+loadStage+'...');
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),18000);
+    try{
+      const response=await fetch(path,{cache:'no-store',signal:controller.signal});
+      if(!response.ok)throw new Error(label+' با خطای HTTP '+response.status+' دریافت نشد.');
+      const type=response.headers.get('content-type')||'نامشخص';
+      const text=await response.text();
+      if(!text.trim())throw new Error('پاسخ '+label+' خالی است.');
+      loadStage='تبدیل '+label+' به داده';
+      try{return JSON.parse(text)}catch(parseError){throw new Error('محتوای '+label+' JSON معتبر نیست؛ نوع پاسخ: '+type+'؛ '+parseError.message)}
+    }catch(error){
+      if(error&&error.name==='AbortError')throw new Error('مهلت دریافت '+label+' پس از ۱۸ ثانیه تمام شد.');
+      throw error;
+    }finally{clearTimeout(timer)}
+  };
   try {
-    if(initialStatus) initialStatus.textContent='در حال دریافت بانک احکام و فهرست تصاویر...';
-    const [answersResponse,imagesResponse]=await Promise.all([
-      fetch('./answers.json',{cache:'no-store'}),
-      fetch('./images.json',{cache:'no-store'})
-    ]);
-    if(!answersResponse.ok) throw new Error('دریافت بانک احکام ناموفق بود: HTTP '+answersResponse.status);
-    if(!imagesResponse.ok) throw new Error('دریافت فهرست تصاویر ناموفق بود: HTTP '+imagesResponse.status);
-    const [RECORDS,PAGE_IMAGES]=await Promise.all([answersResponse.json(),imagesResponse.json()]);
-    if(!Array.isArray(RECORDS) || RECORDS.length!==324) throw new Error('تعداد رکوردهای بانک احکام معتبر نیست.');
-    if(!PAGE_IMAGES || typeof PAGE_IMAGES!=='object' || Object.keys(PAGE_IMAGES).length!==66) throw new Error('فهرست ۶۶ تصویر کامل دریافت نشده است.');
-    if(initialStatus) initialStatus.textContent='بانک احکام و فهرست تصاویر دریافت شد؛ سامانه در حال آماده‌سازی است...';
+    window.__AHKAM_READY__=false;
+    showLoadStatus('آغاز آماده‌سازی سامانه...');
+    loadStage='دریافت بانک احکام';
+    const RECORDS=await fetchJsonWithTimeout('./answers.json','بانک احکام');
+    if(!Array.isArray(RECORDS) || RECORDS.length!==324) throw new Error('تعداد رکوردهای بانک احکام معتبر نیست؛ تعداد دریافت‌شده: '+(Array.isArray(RECORDS)?RECORDS.length:'ساختار غیرآرایه'));
+    loadStage='دریافت فهرست تصاویر';
+    const PAGE_IMAGES=await fetchJsonWithTimeout('./images.json','فهرست تصاویر');
+    if(!PAGE_IMAGES || typeof PAGE_IMAGES!=='object' || Object.keys(PAGE_IMAGES).length!==66) throw new Error('فهرست تصاویر کامل نیست؛ تعداد دریافت‌شده: '+(PAGE_IMAGES&&typeof PAGE_IMAGES==='object'?Object.keys(PAGE_IMAGES).length:'ساختار نامعتبر'));
+    showLoadStatus('داده‌ها دریافت شدند؛ در حال ساخت فهرست مراجع و موضوعات...');
+    loadStage='آماده‌سازی رابط جست‌وجو';
     window.__AHKAM_READY__=true;
 const $=id=>document.getElementById(id);
 const unique=a=>[...new Set(a)].filter(Boolean).sort((x,y)=>x.localeCompare(y,'fa'));
@@ -357,9 +376,12 @@ __ahkamRender=render;
 window.__AHKAM_READY__=true;
 
   } catch(error) {
-    console.error('AHKAM_LOAD_ERROR',error);
+    console.error('AHKAM_LOAD_ERROR',loadStage,error);
     window.__AHKAM_READY__=false;
     const status=document.getElementById('count');
-    if(status) status.textContent='خطا در آماده‌سازی سامانه: '+(error && error.message ? error.message : String(error));
+    const message='خطا در مرحلهٔ «'+loadStage+'»: '+(error && error.message ? error.message : String(error));
+    if(status)status.textContent=message;
+    const results=document.getElementById('results');
+    if(results)results.innerHTML='<div class="item empty" role="alert">'+String(message).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</div>';
   }
 })();
