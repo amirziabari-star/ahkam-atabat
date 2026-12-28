@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>آزمایش مرحله‌ای بارگذاری داده‌ها</title>
+<style>
+body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:24px;line-height:2}.box{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:22px}h1{font-size:21px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere}.muted{color:#60717d;font-size:13px}
+</style></head>
+<body><main class="box"><h1>آزمایش مرحله‌ای سامانه جامع احکام عتبات</h1><p>در این مرحله فقط فایل پاسخ‌ها دریافت و بررسی می‌شود؛ هنوز هیچ سرویس‌ورکر یا ذخیره‌سازی آفلاین فعال نیست.</p><div id="status" class="status">در انتظار شروع…</div><p class="muted">این صفحه صرفاً برای آزمون فنی بارگذاری داده‌هاست و نسخه قابل استفاده سامانه نیست.</p></main>
+<script>
+(async()=>{
+ const el=document.getElementById('status'); const started=performance.now();
+ const say=s=>{el.textContent=s};
+ try{
+  say('در حال دریافت فایل پاسخ‌ها…');
+  const response=await fetch('./answers.json',{cache:'no-store'});
+  const headers={status:response.status,ok:response.ok,contentType:response.headers.get('content-type'),contentLength:response.headers.get('content-length')};
+  if(!response.ok) throw new Error('HTTP '+response.status);
+  const raw=await response.text();
+  const bytes=new TextEncoder().encode(raw).length;
+  say('فایل دریافت شد؛ در حال بررسی JSON…\n'+JSON.stringify({...headers,bytes},null,2));
+  const records=JSON.parse(raw);
+  if(!Array.isArray(records)) throw new Error('ساختار JSON آرایه نیست');
+  say('آزمون موفق\n'+JSON.stringify({...headers,bytes,records:records.length,elapsedMs:Math.round(performance.now()-started)},null,2));
+ }catch(error){say('آزمون ناموفق\n'+String(error)+'\nزمان سپری‌شده: '+Math.round(performance.now()-started)+' میلی‌ثانیه');}
+})();
+</script></body></html>
