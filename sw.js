@@ -1,6 +1,6 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v7-core-only';
+const CACHE_NAME = 'ahkam-atabat-pwa-v8-root-cache';
 const BASE = self.registration.scope;
-const INDEX_URL = new URL('index.html', BASE).href;
+const APP_URL = new URL('./', BASE).href;
 const OPTIONAL_FILES = [
   'manifest.webmanifest','icon-192.png','icon-512.png',
   'page-images.js','page-images-1.js','page-images-2.js',
@@ -10,13 +10,10 @@ const OPTIONAL_FILES = [
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // تنها فایل الزامی برای اجرای جست‌وجو، خود صفحهٔ اصلی است.
-    // خرابی/عدم دسترسی به manifest، آیکون یا تصاویر نباید نصب SW را متوقف کند.
-    await cache.add(INDEX_URL);
+    // Cache the exact application entry URL used by navigation.
+    await cache.add(new Request(APP_URL, {cache:'reload'}));
     await Promise.all(OPTIONAL_FILES.map(async url => {
-      try { await cache.add(url); } catch (error) {
-        // فایل‌های تکمیلی اختیاری‌اند؛ خطای آن‌ها مانع نصب نمی‌شود.
-      }
+      try { await cache.add(new Request(url, {cache:'reload'})); } catch (_) {}
     }));
     await self.skipWaiting();
   })());
@@ -38,7 +35,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     if (request.mode === 'navigate') {
-      const app = await cache.match(INDEX_URL);
+      const app = await cache.match(APP_URL);
       if (app) return app;
     }
     const cached = await cache.match(request);
@@ -51,7 +48,7 @@ self.addEventListener('fetch', event => {
       return response;
     } catch (error) {
       if (request.mode === 'navigate') {
-        const fallback = await cache.match(INDEX_URL);
+        const fallback = await cache.match(APP_URL);
         if (fallback) return fallback;
       }
       throw error;
