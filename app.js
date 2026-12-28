@@ -42,9 +42,9 @@ __ahkam$('reset')?.addEventListener('click',()=>{
     loadStage='دریافت '+label;
     showLoadStatus('در حال '+loadStage+'...');
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),18000);
+    const timer=setTimeout(()=>controller.abort(),60000);
     try{
-      const response=await fetch(path,{cache:'no-store',signal:controller.signal});
+      const response=await fetch(path,{cache:'default',signal:controller.signal});
       if(!response.ok)throw new Error(label+' با خطای HTTP '+response.status+' دریافت نشد.');
       const type=response.headers.get('content-type')||'نامشخص';
       const text=await response.text();
@@ -52,7 +52,7 @@ __ahkam$('reset')?.addEventListener('click',()=>{
       loadStage='تبدیل '+label+' به داده';
       try{return JSON.parse(text)}catch(parseError){throw new Error('محتوای '+label+' JSON معتبر نیست؛ نوع پاسخ: '+type+'؛ '+parseError.message)}
     }catch(error){
-      if(error&&error.name==='AbortError')throw new Error('مهلت دریافت '+label+' پس از ۱۸ ثانیه تمام شد.');
+      if(error&&error.name==='AbortError')throw new Error('مهلت دریافت '+label+' پس از ۶۰ ثانیه تمام شد.');
       throw error;
     }finally{clearTimeout(timer)}
   };
