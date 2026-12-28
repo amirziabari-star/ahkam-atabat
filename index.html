@@ -1,43 +1,79 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><title>آزمایش مرحله‌ای تصاویر احکام</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>آزمایش مرحله‌ای تصاویر احکام</title>
 <style>
-body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:24px;line-height:2}.box{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:22px}h1{font-size:21px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere}.muted{color:#60717d;font-size:13px}
-</style></head>
-<body><main class="box"><h1>آزمایش مرحله‌ای تصاویر احکام</h1><p>در این مرحله فقط فهرست تصاویر و ۶۶ فایل تصویری دریافت و بررسی می‌شود؛ پاسخ‌ها، سرویس‌ورکر و ذخیره‌سازی آفلاین در این آزمون دخالت ندارند.</p><div id="status" class="status">در انتظار شروع…</div><p class="muted">این صفحه صرفاً برای آزمون فنی دریافت تصاویر است و نسخه قابل استفاده سامانه نیست.</p></main>
+body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:24px;line-height:2}
+.box{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:22px}
+h1{font-size:21px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere}
+.muted{color:#60717d;font-size:13px}
+</style>
+</head>
+<body>
+<main class="box">
+<h1>آزمایش مرحله‌ای تصاویر احکام</h1>
+<p>در این مرحله فقط فهرست تصاویر و ۶۶ فایل تصویری دریافت و بررسی می‌شود؛ پاسخ‌ها، سرویس‌ورکر و ذخیره‌سازی آفلاین در این آزمون دخالت ندارند.</p>
+<div id="status" class="status">در انتظار شروع…</div>
+<p class="muted">این صفحه صرفاً برای آزمون فنی دریافت تصاویر است و نسخه قابل استفاده سامانه نیست.</p>
+</main>
 <script>
 (async()=>{
- const el=document.getElementById('status'); const started=performance.now();
+ const el=document.getElementById('status');
+ const started=performance.now();
  const say=s=>{el.textContent=s};
+ const elapsed=()=>Math.round(performance.now()-started);
+ async function timedFetch(url,timeoutMs,readBody){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+   const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+   const body=await readBody(response);
+   return {response,body};
+  }finally{clearTimeout(timer);}
+ }
  try{
-  say('در حال دریافت فهرست تصاویر…');
-  const indexResponse=await fetch('./images.json',{cache:'no-store'});
-  if(!indexResponse.ok) throw new Error('images.json HTTP '+indexResponse.status);
-  const index=await indexResponse.json();
+  say('مرحله ۱ از ۲: دریافت فهرست تصاویر…\nحداکثر زمان انتظار: ۱۵ ثانیه');
+  const manifest=await timedFetch('./images.json',15000,async response=>await response.text());
+  if(!manifest.response.ok) throw new Error('مرحله فهرست: HTTP '+manifest.response.status);
+  const manifestType=manifest.response.headers.get('content-type')||'';
+  if(!manifestType.toLowerCase().includes('json')) throw new Error('مرحله فهرست: نوع محتوا نامعتبر: '+manifestType);
+  let index;
+  try{index=JSON.parse(manifest.body);}catch(e){throw new Error('مرحله فهرست: JSON نامعتبر؛ '+String(e));}
   const entries=Object.entries(index);
-  if(entries.length!==66) throw new Error('تعداد تصاویر فهرست‌شده '+entries.length+' است؛ انتظار 66 تصویر بود');
-  let cursor=0,loaded=0,totalBytes=0; const failed=[];
+  if(entries.length!==66) throw new Error('مرحله فهرست: '+entries.length+' تصویر پیدا شد؛ انتظار ۶۶ تصویر بود');
+  say('فهرست دریافت شد: '+entries.length+' تصویر.\nمرحله ۲ از ۲: دریافت فایل‌های تصویری…');
+  let cursor=0,loaded=0,totalBytes=0;
+  const failed=[];
   async function worker(){
    while(true){
-    const i=cursor++; if(i>=entries.length) return;
+    const i=cursor++;
+    if(i>=entries.length)return;
     const [page,path]=entries[i];
     try{
-     const response=await fetch(path,{cache:'no-store'});
-     if(!response.ok) throw new Error('HTTP '+response.status);
-     const type=response.headers.get('content-type')||'';
-     if(!type.toLowerCase().includes('image/jpeg')) throw new Error('نوع محتوا: '+type);
-     const data=await response.arrayBuffer();
-     if(!data.byteLength) throw new Error('فایل خالی است');
-     totalBytes+=data.byteLength; loaded++;
-     say('در حال بررسی تصاویر… '+loaded+' از '+entries.length);
-    }catch(error){failed.push({page,error:String(error)});}
+     const item=await timedFetch(path,20000,async response=>{
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const type=response.headers.get('content-type')||'';
+      if(!type.toLowerCase().includes('image/jpeg'))throw new Error('نوع محتوا: '+type);
+      const bytes=await response.arrayBuffer();
+      if(!bytes.byteLength)throw new Error('فایل خالی است');
+      return bytes.byteLength;
+     });
+     totalBytes+=item.body;
+     loaded++;
+     say('فهرست: ۶۶ از ۶۶\nتصاویر دریافت‌شده: '+loaded+' از ۶۶\nحجم دریافت‌شده: '+totalBytes+' بایت');
+    }catch(error){failed.push({page,path,error:String(error)});}
    }
   }
   await Promise.all(Array.from({length:4},()=>worker()));
-  const result={status:indexResponse.status,ok:failed.length===0,listedImages:entries.length,loadedImages:loaded,failedImages:failed,totalImageBytes:totalBytes,elapsedMs:Math.round(performance.now()-started)};
+  const result={status:manifest.response.status,contentType:manifestType,ok:failed.length===0,listedImages:entries.length,loadedImages:loaded,failedImages:failed,totalImageBytes:totalBytes,elapsedMs:elapsed()};
   say((failed.length===0?'آزمون موفق':'آزمون ناموفق')+'\n'+JSON.stringify(result,null,2));
- }catch(error){say('آزمون ناموفق\n'+String(error)+'\nزمان سپری‌شده: '+Math.round(performance.now()-started)+' میلی‌ثانیه');}
+ }catch(error){
+  say('آزمون ناموفق\nمرحله: '+(el.textContent.includes('مرحله ۱')?'دریافت فهرست تصاویر':'دریافت/بررسی تصاویر')+'\nخطا: '+String(error)+'\nزمان سپری‌شده: '+elapsed()+' میلی‌ثانیه');
+ }
 })();
-</script></body></html>
+</script>
+</body>
+</html>
