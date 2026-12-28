@@ -1,0 +1,54 @@
+name: Build self-contained PWA HTML
+on:
+  push:
+    branches:
+      - pwa-test-2026-12-28
+    paths:
+      - '.github/workflows/build-single-html.yml'
+      - 'index.html'
+      - 'sw.js'
+      - 'page-images*.js'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inline-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pwa-test-2026-12-28
+      - name: Inline page images into index.html
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const names = ['page-images-1.js','page-images-2.js','page-images-3.js','page-images-4.js'];
+          const prefix = 'Object.assign(window.PAGE_IMAGES, ';
+          const objects = names.map(name => {
+            const content = fs.readFileSync(name, 'utf8');
+            if (!content.startsWith(prefix) || !content.endsWith(');\n')) {
+              throw new Error('Unexpected image bundle format: ' + name);
+            }
+            return content.slice(prefix.length, -3);
+          });
+          let html = fs.readFileSync('index.html', 'utf8');
+          const start = html.indexOf('function loadPageImages(){');
+          const marker = 'loadPageImages(); // بارگذاری و ذخیرهٔ همهٔ تصاویر صفحات در نخستین اجرای آنلاین';
+          const end = html.indexOf(marker, start);
+          if (start < 0 || end < 0) throw new Error('Could not locate split-image loader');
+          const inline = 'window.PAGE_IMAGES = Object.assign(window.PAGE_IMAGES || {}, ' + objects.join(', ') + ');\\n';
+          html = html.slice(0, start) + inline + 'render(); // همه تصاویر در همین سند یکپارچه‌اند\\n' + html.slice(end + marker.length);
+          html = html.replaceAll('v13-all-assets', 'v14-single-html');
+          if (html.includes('page-images-') || html.includes('page-images.js')) {
+            throw new Error('A split image loader reference remains');
+          }
+          fs.writeFileSync('index.html', html);
+          NODE
+          git rm page-images.js page-images-1.js page-images-2.js page-images-3.js page-images-4.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Build self-contained single-file PWA"
+          git push
