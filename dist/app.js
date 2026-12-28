@@ -26,7 +26,7 @@ reportButton?.addEventListener("click",async()=>{
 if("serviceWorker"in navigator){
   navigator.serviceWorker.addEventListener("message",e=>swEvents.push({type:"worker-message",data:e.data}));
   navigator.serviceWorker.addEventListener("controllerchange",()=>swEvents.push({type:"controllerchange"}));
-  navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-4",{updateViaCache:"none"}).then(r=>{
+  navigator.serviceWorker.register("./sw.js?v=20261228-rebuild-5",{updateViaCache:"none"}).then(r=>{
     swEvents.push({type:"registered",scope:r.scope});
     const w=r.installing||r.waiting||r.active;
     if(w)w.addEventListener("statechange",()=>swEvents.push({type:"worker-state",state:w.state,scriptURL:w.scriptURL}));
@@ -51,13 +51,14 @@ async function loadJson(name,url){
     throw Error(name+".json: "+String(error&&error.message||error));
   }finally{clearTimeout(timer);}
 }
-[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json?v=20261228-2"),loadJson("images","./images.json?v=20261228-2")]);
+[RECORDS,PAGE_IMAGES]=await Promise.all([loadJson("answers","./answers.json?v=20261228-3"),loadJson("images","./images.json?v=20261228-3")]);
 loadDiagnostics.elapsedMs=Date.now()-loadStarted;
 if(!Array.isArray(RECORDS)||RECORDS.length!==324||Object.keys(PAGE_IMAGES).length!==66)throw Error("Data integrity check failed");
 window.__AHKAM_DATA_READY__=true;
 window.__AHKAM_RECORD_COUNT__=RECORDS.length;
 window.__AHKAM_IMAGE_COUNT__=Object.keys(PAGE_IMAGES).length;
 startupStatus.textContent="سامانه آماده است.";
+if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage({type:'CACHE_IMAGES',urls:Object.values(PAGE_IMAGES)})).catch(e=>swEvents.push({type:'offline-cache-start-error',error:String(e)}));
 startupStatus.classList.add("ready");
 
 const $=id=>document.getElementById(id);
