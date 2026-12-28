@@ -1,3 +1,4 @@
+window.__AHKAM_APP_MODULE_STARTED__=true;
 const startupStatus=document.getElementById("startupStatus");
 const runtimeErrors=[];
 window.addEventListener("error",e=>runtimeErrors.push("error: "+(e.message||"unknown")));
@@ -7,7 +8,7 @@ let swRegistrationError=null;
 const swEvents=[];
 const loadDiagnostics={startedAt:new Date().toISOString(),elapsedMs:null,answersStatus:null,imagesStatus:null,error:null,timeoutMs:15000};
 const reportButton=document.getElementById("techReportBtn"),reportOutput=document.getElementById("techReportOutput");
-reportButton?.addEventListener("click",async()=>{
+if(!window.__AHKAM_INLINE_REPORT__)reportButton?.addEventListener("click",async()=>{
   reportButton.disabled=true;
   const original=reportButton.textContent;
   reportButton.textContent="گزارش در حال آماده‌سازی…";
@@ -42,7 +43,7 @@ async function loadJson(name,url){
     const response=await fetch(url,{signal:controller.signal});
     loadDiagnostics[name+"Status"]=response.status;
     if(!response.ok)throw Error(name+".json HTTP "+response.status);
-    const cacheCopy=response.clone();const value=await response.json();try{await caches.open('ahkam-atabat-pwa-rebuild-20261228-v3').then(c=>c.put('./'+name+'.json',cacheCopy));}catch(cacheError){swEvents.push({type:'data-cache-error',name,error:String(cacheError)});}
+    const cacheCopy=response.clone();const value=await response.json();caches.open('ahkam-atabat-pwa-rebuild-20261228-v3').then(c=>c.put('./'+name+'.json',cacheCopy)).catch(cacheError=>swEvents.push({type:'data-cache-error',name,error:String(cacheError)}));
     loadDiagnostics[name+"ElapsedMs"]=Date.now()-started;
     return value;
   }catch(error){
@@ -375,7 +376,7 @@ $('searchForm').addEventListener('submit',e=>{e.preventDefault();render();$('res
   $('results').innerHTML='<div class="item empty">پس از نوشتن پرسش و زدن دکمهٔ «نمایش پاسخ»، نتایج در این قسمت نمایش داده می‌شوند.</div>';
   $('q').focus();
 });
-$('helpToggle').addEventListener('click',()=>{const open=!$('help').classList.contains('open');$('help').classList.toggle('open',open);$('help').setAttribute('aria-hidden',String(!open));$('helpToggle').setAttribute('aria-expanded',String(open))});
+
 
 
 }catch(e){
