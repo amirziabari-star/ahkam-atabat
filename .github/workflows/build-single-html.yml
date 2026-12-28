@@ -79,7 +79,7 @@ jobs:
             'makePanel();'
           );
           html = html.replace(
-            "navigator.serviceWorker.controller.scriptURL.includes('v14-single-html')",
+            "current.scriptURL.includes('v14-single-html')",
             "navigator.serviceWorker.controller.scriptURL.includes('sw-v15.js')"
           );
           html = html.replace(
