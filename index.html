@@ -90,7 +90,7 @@
       'SW controller: '+(navigator.serviceWorker?.controller?.scriptURL||'none'),
       'گزارش در حال تکمیل است...'
     ];
-    const paint=()=>{output.textContent=lines.join('\\n');};
+    const paint=()=>{output.textContent=lines.join('\n');};
     const add=line=>{lines.push(line);paint();};
     const timed=(task,ms,label)=>new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(new Error(label+' timeout after '+ms+'ms')),ms);
@@ -101,8 +101,8 @@
       const response=await timed(()=>fetch('./sw.js?v=9-fresh-cache',{cache:'no-store'}),4500,'SW fetch');
       add('SW script fetch: '+response.status+' | type: '+(response.headers.get('content-type')||'')+' | bytes: '+(response.headers.get('content-length')||'unknown'));
       const body=await timed(()=>response.text(),4500,'SW response body');
-      add('SW script version: '+((body.match(/CACHE_NAME\\s*=\\s*['"]([^'"]+)/)||[])[1]||'not detected'));
-      add('SW script preview: '+body.slice(0,180).replace(/\\s+/g,' '));
+      add('SW script version: '+((body.match(/CACHE_NAME\s*=\s*['"]([^'"]+)/)||[])[1]||'not detected'));
+      add('SW script preview: '+body.slice(0,180).replace(/\s+/g,' '));
     }catch(e){add('SW script fetch error: '+(e.stack||e.message||e));}
     try{
       if('serviceWorker' in navigator){
@@ -124,7 +124,7 @@
         if(appEntry)add('App root content-type: '+(appEntry.headers.get('content-type')||'')+' | bytes: '+(appEntry.headers.get('content-length')||'unknown'));
       }
     }catch(e){add('Cache inspect error: '+(e.message||e));}
-    if(failures.length)add('Captured errors:\\n'+failures.join('\\n---\\n'));
+    if(failures.length)add('Captured errors:\n'+failures.join('\n---\n'));
     add('گزارش تکمیل شد.');
     refreshing=false;
   }
