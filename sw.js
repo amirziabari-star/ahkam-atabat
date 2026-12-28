@@ -1,9 +1,15 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v4';
-const APP_SHELL = [
+const CACHE_NAME = 'ahkam-atabat-pwa-v5';
+
+// فایل‌های ضروری برای اجرای خود سامانه؛ نصب Service Worker به موفقیت این بخش وابسته است.
+const CORE_FILES = [
   'index.html',
   'manifest.webmanifest',
   'icon-192.png',
-  'icon-512.png',
+  'icon-512.png'
+].map(path => new URL(path, self.registration.scope).href);
+
+// تصاویر صفحات حجیم‌اند و نبود موقت هر تصویر نباید کل حالت آفلاین و کنترل‌های سامانه را از کار بیندازد.
+const OPTIONAL_FILES = [
   'page-images.js',
   'page-images-1.js',
   'page-images-2.js',
@@ -16,7 +22,19 @@ const INDEX_URL = new URL('index.html', self.registration.scope).href;
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
+
+    // اگر فایل اصلی یا manifest و آیکون‌ها دریافت نشوند، نصب کامل نمی‌شود.
+    await cache.addAll(CORE_FILES);
+
+    // فایل‌های تصویری جداگانه ذخیره می‌شوند؛ خطای یک فایل مانع ذخیره بقیه و فعال‌شدن SW نیست.
+    await Promise.all(OPTIONAL_FILES.map(async url => {
+      try {
+        await cache.add(url);
+      } catch (error) {
+        // نبود تصویر در حالت آفلاین نباید عملکرد جست‌وجو و راهنما را متوقف کند.
+      }
+    }));
+
     await self.skipWaiting();
   })());
 });
