@@ -178,7 +178,7 @@ jobs:
           await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
           const browser = await chromium.launch({headless:true});
           try {
-            const context = await browser.newContext({serviceWorkers:'block'});
+            const context = await browser.newContext();
             const page = await context.newPage();
             const errors = [];
             page.on('pageerror', e => errors.push(e.message));
@@ -199,8 +199,29 @@ jobs:
               () => !!document.querySelector('#results img[src^="data:image/jpeg;base64,"]'),
               null, {timeout:15000}
             );
+            await page.waitForFunction(
+              () => !!navigator.serviceWorker?.controller?.scriptURL.includes('sw-v15.js'),
+              null, {timeout:30000}
+            );
+            await page.waitForFunction(async () => {
+              const cache = await caches.open('ahkam-atabat-pwa-v15-lazy-images');
+              return !!(await cache.match(new URL('./', location.href).href));
+            }, null, {timeout:15000});
+            await context.setOffline(true);
+            await page.reload({waitUntil:'load', timeout:60000});
+            await page.waitForFunction(
+              () => typeof window.render === 'function' && document.querySelectorAll('#marja option').length >= 5,
+              null, {timeout:30000}
+            );
+            await page.locator('#q').fill('اختلاط زن و مرد حرم');
+            await page.locator('#searchForm button[type="submit"]').click();
+            await page.waitForFunction(
+              () => document.querySelector('#results')?.textContent.includes('آیت‌الله') &&
+                    !!document.querySelector('#results img[src^="data:image/jpeg;base64,"]'),
+              null, {timeout:20000}
+            );
             if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
-            console.log('PASS: app initialized, diagnostics opened, search returned attributed answers, and a lazy page image rendered.');
+            console.log('PASS: online initialization, diagnostics, search, lazy image, SW v15 control, root caching, and offline search/image rendering.');
             await context.close();
           } finally {
             await browser.close();
