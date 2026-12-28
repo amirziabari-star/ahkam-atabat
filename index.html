@@ -4,47 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>آزمایش مرحله‌ای تصاویر احکام</title>
+<title>آزمایش تشخیصی دریافت داده‌ها و تصاویر</title>
 <style>
-body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:24px;line-height:2}
-.box{max-width:760px;margin:24px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:22px}
-h1{font-size:21px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere}
-.muted{color:#60717d;font-size:13px}
+body{font-family:Tahoma,sans-serif;background:#f4f6f8;color:#243442;margin:0;padding:20px;line-height:2}
+.box{max-width:780px;margin:20px auto;background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:20px}
+h1{font-size:20px;margin-top:0}.status{padding:12px;border-radius:9px;background:#eef3f6;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.muted{color:#60717d;font-size:12px}
 </style>
 </head>
 <body>
 <main class="box">
-<h1>آزمایش مرحله‌ای تصاویر احکام</h1>
-<p>در این مرحله فقط فهرست تصاویر و ۶۶ فایل تصویری دریافت و بررسی می‌شود؛ پاسخ‌ها، سرویس‌ورکر و ذخیره‌سازی آفلاین در این آزمون دخالت ندارند.</p>
-<div id="status" class="status">در انتظار شروع…</div>
-<p class="muted">این صفحه صرفاً برای آزمون فنی دریافت تصاویر است و نسخه قابل استفاده سامانه نیست.</p>
+<h1>آزمایش تشخیصی دریافت داده‌ها و تصاویر</h1>
+<p>این آزمایش فقط دریافت دو فایل JSON و سپس ۶۶ تصویر را بررسی می‌کند. هیچ سرویس‌ورکر یا ذخیره‌سازی آفلاین فعال نیست.</p>
+<div id="status" class="status">آماده‌سازی آزمون…</div>
+<p class="muted">لطفاً صفحه را باز نگه دارید تا نتیجه نهایی نمایش داده شود.</p>
 </main>
 <script>
 (async()=>{
  const el=document.getElementById('status');
  const started=performance.now();
- const say=s=>{el.textContent=s};
  const elapsed=()=>Math.round(performance.now()-started);
- async function timedFetch(url,timeoutMs,readBody){
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),timeoutMs);
-  try{
-   const response=await fetch(url,{cache:'no-store',signal:controller.signal});
-   const body=await readBody(response);
-   return {response,body};
-  }finally{clearTimeout(timer);}
+ const say=s=>{el.textContent=s};
+ const timeout=(promise,ms,label)=>Promise.race([
+  promise,
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+' بیش از '+ms+' میلی‌ثانیه طول کشید')),ms))
+ ]);
+ async function getText(url,label){
+  const t=performance.now();
+  const response=await timeout(fetch(url,{cache:'no-store'}),45000,label+'؛ انتظار پاسخ سرور');
+  const body=await timeout(response.text(),45000,label+'؛ خواندن متن پاسخ');
+  return {url,status:response.status,ok:response.ok,type:response.headers.get('content-type')||'',bytes:new TextEncoder().encode(body).length,ms:Math.round(performance.now()-t),body};
  }
  try{
-  say('مرحله ۱ از ۲: دریافت فهرست تصاویر…\nحداکثر زمان انتظار: ۱۵ ثانیه');
-  const manifest=await timedFetch('./images.json',15000,async response=>await response.text());
-  if(!manifest.response.ok) throw new Error('مرحله فهرست: HTTP '+manifest.response.status);
-  const manifestType=manifest.response.headers.get('content-type')||'';
-  if(!manifestType.toLowerCase().includes('json')) throw new Error('مرحله فهرست: نوع محتوا نامعتبر: '+manifestType);
-  let index;
-  try{index=JSON.parse(manifest.body);}catch(e){throw new Error('مرحله فهرست: JSON نامعتبر؛ '+String(e));}
+  say('مرحله ۱: دریافت answers.json و images.json به‌صورت هم‌زمان…');
+  const [answers,manifest]=await Promise.all([
+   getText('./answers.json','answers.json'),
+   getText('./images.json','images.json')
+  ]);
+  let answerCount=null,imageCount=null,index;
+  if(!answers.ok)throw new Error('answers.json: HTTP '+answers.status);
+  if(!manifest.ok)throw new Error('images.json: HTTP '+manifest.status);
+  try{const a=JSON.parse(answers.body);answerCount=Array.isArray(a)?a.length:(a.records?.length??Object.keys(a).length);}catch(e){throw new Error('ساختار answers.json قابل تجزیه نیست: '+String(e));}
+  try{index=JSON.parse(manifest.body);imageCount=Object.keys(index).length;}catch(e){throw new Error('images.json قابل تجزیه نیست: '+String(e));}
+  if(imageCount!==66)throw new Error('تعداد مسیرهای تصویر '+imageCount+' است؛ انتظار ۶۶ مورد بود.');
+  say('مرحله ۱ موفق.
+answers.json: '+answers.bytes+' بایت، HTTP '+answers.status+'، '+answers.ms+' ms
+images.json: '+manifest.bytes+' بایت، HTTP '+manifest.status+'، '+manifest.ms+' ms
+تعداد مسیر تصاویر: '+imageCount+'
+مرحله ۲: دریافت ۶۶ تصویر…');
   const entries=Object.entries(index);
-  if(entries.length!==66) throw new Error('مرحله فهرست: '+entries.length+' تصویر پیدا شد؛ انتظار ۶۶ تصویر بود');
-  say('فهرست دریافت شد: '+entries.length+' تصویر.\nمرحله ۲ از ۲: دریافت فایل‌های تصویری…');
   let cursor=0,loaded=0,totalBytes=0;
   const failed=[];
   async function worker(){
@@ -53,25 +61,25 @@ h1{font-size:21px;margin-top:0}.status{padding:12px;border-radius:9px;background
     if(i>=entries.length)return;
     const [page,path]=entries[i];
     try{
-     const item=await timedFetch(path,20000,async response=>{
-      if(!response.ok)throw new Error('HTTP '+response.status);
-      const type=response.headers.get('content-type')||'';
-      if(!type.toLowerCase().includes('image/jpeg'))throw new Error('نوع محتوا: '+type);
-      const bytes=await response.arrayBuffer();
-      if(!bytes.byteLength)throw new Error('فایل خالی است');
-      return bytes.byteLength;
-     });
-     totalBytes+=item.body;
-     loaded++;
-     say('فهرست: ۶۶ از ۶۶\nتصاویر دریافت‌شده: '+loaded+' از ۶۶\nحجم دریافت‌شده: '+totalBytes+' بایت');
-    }catch(error){failed.push({page,path,error:String(error)});}
+     const item=await timeout(fetch(path,{cache:'no-store'}),30000,'تصویر صفحه '+page);
+     if(!item.ok)throw new Error('HTTP '+item.status);
+     const type=item.headers.get('content-type')||'';
+     if(!type.toLowerCase().includes('image/'))throw new Error('نوع محتوا: '+type);
+     const bytes=await item.arrayBuffer();
+     if(!bytes.byteLength)throw new Error('فایل خالی است');
+     totalBytes+=bytes.byteLength;loaded++;
+     say('مرحله ۱ موفق؛ پاسخ‌ها: '+answerCount+' رکورد
+فهرست تصاویر: '+imageCount+' مورد
+مرحله ۲: '+loaded+' از ۶۶ تصویر دریافت شد
+حجم تصاویر: '+totalBytes+' بایت');
+    }catch(e){failed.push({page,path,error:String(e)});}
    }
   }
   await Promise.all(Array.from({length:4},()=>worker()));
-  const result={status:manifest.response.status,contentType:manifestType,ok:failed.length===0,listedImages:entries.length,loadedImages:loaded,failedImages:failed,totalImageBytes:totalBytes,elapsedMs:elapsed()};
-  say((failed.length===0?'آزمون موفق':'آزمون ناموفق')+'\n'+JSON.stringify(result,null,2));
- }catch(error){
-  say('آزمون ناموفق\nمرحله: '+(el.textContent.includes('مرحله ۱')?'دریافت فهرست تصاویر':'دریافت/بررسی تصاویر')+'\nخطا: '+String(error)+'\nزمان سپری‌شده: '+elapsed()+' میلی‌ثانیه');
+  const result={status:failed.length?'ناموفق':'موفق',answers:{http:answers.status,contentType:answers.type,bytes:answers.bytes,records:answerCount,elapsedMs:answers.ms},manifest:{http:manifest.status,contentType:manifest.type,bytes:manifest.bytes,images:imageCount,elapsedMs:manifest.ms},images:{loaded,failed,totalBytes,failures:failed.slice(0,12)},totalElapsedMs:elapsed()};
+  say('پایان آزمون: '+result.status+'\n'+JSON.stringify(result,null,2));
+ }catch(e){
+  say('آزمون متوقف شد\nخطا: '+String(e)+'\nزمان سپری‌شده: '+elapsed()+' میلی‌ثانیه');
  }
 })();
 </script>
