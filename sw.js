@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v5';
+const CACHE_NAME = 'ahkam-atabat-pwa-v6-diagnostics';
 
 // فایل‌های ضروری برای اجرای خود سامانه؛ نصب Service Worker به موفقیت این بخش وابسته است.
 const CORE_FILES = [
