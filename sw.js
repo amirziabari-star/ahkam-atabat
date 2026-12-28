@@ -1,26 +1,7 @@
-const CACHE_NAME = 'ahkam-atabat-pwa-v11-single-entry';
-const BASE = self.registration.scope;
-const APP_URL = new URL('./', BASE).href;
-const INDEX_URL = new URL('index.html', BASE).href;
+const CACHE_NAME = 'ahkam-atabat-pwa-v12-runtime-cache';
 
 self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    let response;
-    try {
-      response = await fetch(INDEX_URL, {signal: controller.signal});
-    } finally {
-      clearTimeout(timeout);
-    }
-    if (!response || !response.ok) {
-      throw new Error('App entry fetch failed: ' + (response ? response.status : 'no response'));
-    }
-    await cache.put(APP_URL, response.clone());
-    await cache.put(INDEX_URL, response.clone());
-    await self.skipWaiting();
-  })());
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', event => {
@@ -38,12 +19,6 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    if (request.mode === 'navigate') {
-      const app = await cache.match(APP_URL) || await cache.match(INDEX_URL);
-      if (app) return app;
-    }
-    const cached = await cache.match(request);
-    if (cached) return cached;
     try {
       const response = await fetch(request);
       if (response && response.ok && response.type === 'basic') {
@@ -51,9 +26,11 @@ self.addEventListener('fetch', event => {
       }
       return response;
     } catch (error) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
       if (request.mode === 'navigate') {
-        const fallback = await cache.match(APP_URL) || await cache.match(INDEX_URL);
-        if (fallback) return fallback;
+        const app = await cache.match(new URL('./', self.registration.scope).href);
+        if (app) return app;
       }
       throw error;
     }
