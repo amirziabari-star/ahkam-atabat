@@ -106,7 +106,7 @@
     });
     paint();
     try{
-      const response=await timed(()=>fetch('./sw.js?v=11-single-entry',{cache:'no-store'}),10000,'SW fetch');
+      const response=await timed(()=>fetch('./sw.js?v=12-runtime-cache',{cache:'no-store'}),10000,'SW fetch');
       add('SW script fetch: '+response.status+' | type: '+(response.headers.get('content-type')||'')+' | bytes: '+(response.headers.get('content-length')||'unknown'));
       const body=await timed(()=>response.text(),4500,'SW response body');
       add('SW script version: '+((body.match(/CACHE_NAME\s*=\s*['"]([^'"]+)/)||[])[1]||'not detected'));
@@ -468,7 +468,7 @@ function loadPageImages(){if(window.PAGE_IMAGES_LOADING||Object.keys(window.PAGE
 </script><script>
 if('serviceWorker' in navigator){
   window.__ahkamSwRegistrationState='starting';
-  window.__ahkamSwRegistrationPromise=navigator.serviceWorker.register('./sw.js?v=11-single-entry',{updateViaCache:'none'}).then(async reg=>{
+  window.__ahkamSwRegistrationPromise=navigator.serviceWorker.register('./sw.js?v=12-runtime-cache',{updateViaCache:'none'}).then(async reg=>{
     window.__ahkamSwRegistration=reg;
     window.__ahkamSwRegistrationState='registered';
     reg.addEventListener('updatefound',()=>{
