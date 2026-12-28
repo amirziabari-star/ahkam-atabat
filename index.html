@@ -74,8 +74,10 @@
     });
     panel.append(close,title,note,output,copy);document.body.appendChild(panel);
   }
+  let refreshing=false;
   async function refresh(){
-    if(!output) return;
+    if(!output||refreshing) return;
+    refreshing=true;
     const lines=[
       'Online: '+navigator.onLine,
       'Time: '+new Date().toISOString(),
@@ -84,37 +86,47 @@
       'section options: '+(document.getElementById('section')?.options.length??'missing'),
       'topic options: '+(document.getElementById('topic')?.options.length??'missing'),
       'results element: '+!!document.getElementById('results'),
-      'PAGE_IMAGES: '+(typeof window.PAGE_IMAGES)
+      'PAGE_IMAGES: '+(typeof window.PAGE_IMAGES),
+      'SW controller: '+(navigator.serviceWorker?.controller?.scriptURL||'none'),
+      'گزارش در حال تکمیل است...'
     ];
-    if(failures.length) lines.push('Captured errors:\n'+failures.join('\n---\n'));
+    const paint=()=>{output.textContent=lines.join('\\n');};
+    const add=line=>{lines.push(line);paint();};
+    const timed=(task,ms,label)=>new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error(label+' timeout after '+ms+'ms')),ms);
+      Promise.resolve().then(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+    });
+    paint();
     try{
-      const swResponse=await fetch('./sw.js?v=9-fresh-cache',{cache:'no-store'});
-      lines.push('SW script fetch: '+swResponse.status+' | type: '+(swResponse.headers.get('content-type')||'')+' | bytes: '+(swResponse.headers.get('content-length')||'unknown'));
-      const swText=await swResponse.text();
-      lines.push('SW script version: '+((swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)/)||[])[1]||'not detected'));
-      lines.push('SW script preview: '+swText.slice(0,180).replace(/\\s+/g,' '));
-    }catch(e){lines.push('SW script fetch error: '+(e.stack||e.message||e));}
+      const response=await timed(()=>fetch('./sw.js?v=9-fresh-cache',{cache:'no-store'}),4500,'SW fetch');
+      add('SW script fetch: '+response.status+' | type: '+(response.headers.get('content-type')||'')+' | bytes: '+(response.headers.get('content-length')||'unknown'));
+      const body=await timed(()=>response.text(),4500,'SW response body');
+      add('SW script version: '+((body.match(/CACHE_NAME\\s*=\\s*['"]([^'"]+)/)||[])[1]||'not detected'));
+      add('SW script preview: '+body.slice(0,180).replace(/\\s+/g,' '));
+    }catch(e){add('SW script fetch error: '+(e.stack||e.message||e));}
     try{
       if('serviceWorker' in navigator){
-        const reg=await navigator.serviceWorker.getRegistration();
-        lines.push('SW controller: '+(navigator.serviceWorker.controller?.scriptURL||'none'));
-        lines.push('SW registration: '+(reg?.scope||'none')+' | active: '+(reg?.active?.state||'none')+' | installing: '+(reg?.installing?.state||'none')+' | waiting: '+(reg?.waiting?.state||'none'));
-      } else lines.push('Service Worker: unsupported');
-    }catch(e){lines.push('SW inspect error: '+(e.message||e));}
+        const reg=await timed(()=>navigator.serviceWorker.getRegistration(),3500,'SW registration');
+        add('SW registration: '+(reg?.scope||'none')+' | active: '+(reg?.active?.state||'none')+' | installing: '+(reg?.installing?.state||'none')+' | waiting: '+(reg?.waiting?.state||'none'));
+      }else add('Service Worker: unsupported');
+    }catch(e){add('SW inspect error: '+(e.message||e));}
     try{
-      const keys=await caches.keys();lines.push('Cache names: '+JSON.stringify(keys));
+      const keys=await timed(()=>caches.keys(),3500,'Cache keys');
+      add('Cache names: '+JSON.stringify(keys));
       for(const key of keys){
-        const cache=await caches.open(key);
-        const requests=await cache.keys();
-        lines.push('Cache '+key+' entries: '+requests.length);
-        lines.push('Cached URLs: '+JSON.stringify(requests.map(x=>x.url)));
+        const cache=await timed(()=>caches.open(key),3500,'Open '+key);
+        const requests=await timed(()=>cache.keys(),3500,'Read '+key);
+        add('Cache '+key+' entries: '+requests.length);
+        add('Cached URLs: '+JSON.stringify(requests.map(x=>x.url)));
         const appUrl=new URL('./',location.href).href;
-        const appEntry=await cache.match(appUrl);
-        lines.push('App root cached: '+!!appEntry+' | URL: '+appUrl+' | status: '+(appEntry?.status||'missing'));
-        if(appEntry) lines.push('App root content-type: '+(appEntry.headers.get('content-type')||'')+' | bytes: '+(appEntry.headers.get('content-length')||'unknown'));
+        const appEntry=await timed(()=>cache.match(appUrl),3500,'Find app entry in '+key);
+        add('App root cached: '+!!appEntry+' | URL: '+appUrl+' | status: '+(appEntry?.status||'missing'));
+        if(appEntry)add('App root content-type: '+(appEntry.headers.get('content-type')||'')+' | bytes: '+(appEntry.headers.get('content-length')||'unknown'));
       }
-    }catch(e){lines.push('Cache inspect error: '+(e.message||e));}
-    output.textContent=lines.join('\n');
+    }catch(e){add('Cache inspect error: '+(e.message||e));}
+    if(failures.length)add('Captured errors:\\n'+failures.join('\\n---\\n'));
+    add('گزارش تکمیل شد.');
+    refreshing=false;
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',makePanel,{once:true}); else makePanel();
   window.addEventListener('load',function(){
@@ -360,7 +372,8 @@ const RETRIEVAL_EXCEPTIONS={
         'P62-A04::آیت‌الله صافی گلپایگانی',
         'P62-A04::آیت‌الله مکارم شیرازی',
         'P62-A05::آیت‌الله سیستانی'
-      ]
+      ],
+      ignoreTopic:true
     },
     {
       key:'remaining-on-deceased-mujtahid-taqlid',
@@ -448,7 +461,7 @@ function loadPageImages(){if(window.PAGE_IMAGES_LOADING||Object.keys(window.PAGE
 if('serviceWorker' in navigator){
   window.addEventListener('load',async()=>{
     try{
-      const reg=await navigator.serviceWorker.register('./sw.js?v=8-root-cache',{updateViaCache:'none'});
+      const reg=await navigator.serviceWorker.register('./sw.js?v=9-fresh-cache',{updateViaCache:'none'});
       window.__ahkamSwRegistration=reg;
       await reg.update().catch(e=>{if(window.__ahkamDiagRecord)window.__ahkamDiagRecord('SW update',e.message||e);});
       reg.addEventListener('updatefound',()=>{
