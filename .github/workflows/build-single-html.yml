@@ -34,11 +34,11 @@ jobs:
           if (html.includes(bad)) html = html.replace(bad, good);
           if (!html.includes(good)) throw new Error('Inline image object boundary is missing');
           if (html.includes('page-images-') || html.includes('page-images.js')) throw new Error('Split image loader reference remains');
-          const imageCount = (html.match(/data:image\\//g) || []).length;
-          const recordCount = (html.match(/"answer_id"\\s*:/g) || []).length;
+          const imageCount = (html.match(/data:image\//g) || []).length;
+          const recordCount = (html.match(/"answer_id"\s*:/g) || []).length;
           if (imageCount !== 66) throw new Error('Expected 66 embedded page images; found ' + imageCount);
           if (recordCount !== 324) throw new Error('Expected 324 answer records; found ' + recordCount);
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
           for (const [i, match] of scripts.entries()) new vm.Script(match[1], {filename: 'inline-script-' + i + '.js'});
           fs.writeFileSync(path, html);
           console.log({bytes: Buffer.byteLength(html), imageCount, recordCount, inlineScripts: scripts.length});
