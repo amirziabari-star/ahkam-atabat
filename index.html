@@ -91,7 +91,7 @@
       const swResponse=await fetch('./sw.js?v=8-root-cache',{cache:'no-store'});
       lines.push('SW script fetch: '+swResponse.status+' | type: '+(swResponse.headers.get('content-type')||'')+' | bytes: '+(swResponse.headers.get('content-length')||'unknown'));
       const swText=await swResponse.text();
-      lines.push('SW script version: '+((swText.match(/CACHE_NAME\\s*=\\s*['"]([^'"]+)/)||[])[1]||'not detected'));
+      lines.push('SW script version: '+((swText.match(/CACHE_NAME\s*=\s*['"]([^'"]+)/)||[])[1]||'not detected'));
     }catch(e){lines.push('SW script fetch error: '+(e.stack||e.message||e));}
     try{
       if('serviceWorker' in navigator){
@@ -106,7 +106,11 @@
         const cache=await caches.open(key);
         const requests=await cache.keys();
         lines.push('Cache '+key+' entries: '+requests.length);
-        lines.push('Cached app files: '+JSON.stringify(requests.map(x=>new URL(x.url).pathname).filter(x=>/index|page-images|manifest|icon|sw.js/.test(x))));
+        lines.push('Cached URLs: '+JSON.stringify(requests.map(x=>x.url)));
+        const appUrl=new URL('./',location.href).href;
+        const appEntry=await cache.match(appUrl);
+        lines.push('App root cached: '+!!appEntry+' | URL: '+appUrl+' | status: '+(appEntry?.status||'missing'));
+        if(appEntry) lines.push('App root content-type: '+(appEntry.headers.get('content-type')||'')+' | bytes: '+(appEntry.headers.get('content-length')||'unknown'));
       }
     }catch(e){lines.push('Cache inspect error: '+(e.message||e));}
     output.textContent=lines.join('\n');
