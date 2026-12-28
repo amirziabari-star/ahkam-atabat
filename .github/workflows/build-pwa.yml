@@ -3,7 +3,9 @@ on:
   push:
     branches: [pwa-rebuild-2026-12-28]
     paths:
-      - source.html
+      - data-source.html
+      - shell.html
+      - app-source.html
       - build-pwa.mjs
       - .github/workflows/build-pwa.yml
   workflow_dispatch:
@@ -19,33 +21,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Split source into app, data and image assets
+      - name: Build split app and offline assets
         run: node build-pwa.mjs
-      - name: Validate generated JavaScript
+      - name: Validate JavaScript and complete package
         run: |
           node --check app.js
           node --check sw.js
           node --check build-pwa.mjs
-      - name: Validate complete offline package
-        run: |
           node - <<'NODE'
           const fs=require('fs');
-          const records=JSON.parse(fs.readFileSync('answers.json','utf8'));
-          const images=JSON.parse(fs.readFileSync('images.json','utf8'));
-          if(records.length!==324) throw new Error('Expected 324 answer records');
-          if(Object.keys(images).length!==66) throw new Error('Expected 66 page images');
-          for(const file of Object.values(images)) if(!fs.existsSync(file.replace(/^\.\//,''))) throw new Error('Missing '+file);
-          if(fs.statSync('index.html').size>30000) throw new Error('App shell unexpectedly large');
-          console.log('Validated: 324 records, 66 images, all local assets present.');
+          const a=JSON.parse(fs.readFileSync('answers.json','utf8'));
+          const m=JSON.parse(fs.readFileSync('images.json','utf8'));
+          if(a.length!==324||Object.keys(m).length!==66)throw Error('Unexpected counts');
+          for(const f of Object.values(m))if(!fs.existsSync(f.replace(/^\.\//,'')))throw Error('Missing '+f);
+          if(fs.statSync('index.html').size>30000)throw Error('App shell too large');
+          console.log('Validated: 324 records, 66 page images, all local assets.');
           NODE
-      - name: Commit generated application files
+      - name: Commit generated files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html app.js answers.json images.json manifest.webmanifest sw.js images/
-          if git diff --cached --quiet; then
-            echo "Generated assets already up to date."
-          else
+          if ! git diff --cached --quiet; then
             git commit -m "Generate dedicated split offline PWA [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
