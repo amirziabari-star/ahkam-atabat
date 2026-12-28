@@ -42,7 +42,7 @@ async function loadJson(name,url){
     const response=await fetch(url,{signal:controller.signal});
     loadDiagnostics[name+"Status"]=response.status;
     if(!response.ok)throw Error(name+".json HTTP "+response.status);
-    const value=await response.json();
+    const cacheCopy=response.clone();const value=await response.json();try{await caches.open('ahkam-atabat-pwa-rebuild-20261228-v3').then(c=>c.put('./'+name+'.json',cacheCopy));}catch(cacheError){swEvents.push({type:'data-cache-error',name,error:String(cacheError)});}
     loadDiagnostics[name+"ElapsedMs"]=Date.now()-started;
     return value;
   }catch(error){
