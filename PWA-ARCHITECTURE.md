@@ -48,3 +48,7 @@
 - رابط کاربری دیگر قبل از نصب worker منتظر `navigator.serviceWorker.ready` به‌صورت نامحدود نمی‌ماند.
 - stateهای worker بلافاصله پس از register پایش می‌شوند و وضعیت نصب/فعال‌سازی/شکست قابل مشاهده است.
 - اگر پس از ۱۲ ثانیه worker فعال یا در حال نصب نباشد، پیام تشخیصی مشخص نمایش داده می‌شود.
+
+
+### Lifecycle startup adjustment (2026-12-30)
+Service-worker registration is initiated immediately by the final inline script rather than waiting for `window.load`. This avoids a stalled load event preventing all offline status diagnostics from starting. This change is experimental until verified on Android.
