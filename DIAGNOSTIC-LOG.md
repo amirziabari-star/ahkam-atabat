@@ -86,3 +86,9 @@
 - Changed the registration flow to start immediately when the final inline script executes (the DOM elements already exist at the end of the document), instead of waiting for `window.load`.
 - The change is limited to the experimental `pwa-images-split-20261230` branch. No changes to `main`, production site, or installed app.
 - Static JavaScript syntax check passed. Real Android lifecycle and offline-image caching remain unverified pending user retest.
+
+
+### 2026-12-30 — v4 cache namespace bump
+- The app shell is served cache-first by the active worker. Updating `index.html` alone would leave already-controlled clients on the old cached HTML because the worker script itself had not changed.
+- Bumped the service-worker cache namespace from v3 to v4 so the browser detects a worker update, installs a fresh shell containing the immediate-registration fix, and removes the obsolete app cache during activation.
+- This is still the isolated experimental branch; no production or `main` changes. Real device verification is pending.
