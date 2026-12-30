@@ -425,7 +425,9 @@ if ('serviceWorker' in navigator) {
     sendOfflineCommand('START_IMAGE_CACHE');
   });
   retryOffline.addEventListener('click', () => sendOfflineCommand('RETRY_IMAGE_CACHE'));
-  window.addEventListener('load', async () => {
+  // Register immediately: waiting for window.load can hang if any resource delays the load event.
+  offlineStatus.textContent = 'در حال ثبت سرویس‌ورکر و آماده‌سازی پوستهٔ آفلاین...';
+  (async () => {
     offlineStatus.textContent = 'در حال ثبت سرویس‌ورکر و آماده‌سازی پوستهٔ آفلاین...';
     try {
       offlineRegistration = await navigator.serviceWorker.register('./sw.js', {scope:'./'});
@@ -455,7 +457,7 @@ if ('serviceWorker' in navigator) {
       offlineStatus.textContent = 'ثبت سرویس‌ورکر ناموفق بود: ' + String(error?.message || error);
       console.error('Service worker registration failed', error);
     }
-  }, {once:true});
+  })();
 } else {
   offlineStatus.textContent = 'این مرورگر از اجرای آفلاین برنامه پشتیبانی نمی‌کند.';
 }</script></body></html>
