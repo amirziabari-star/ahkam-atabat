@@ -56,3 +56,7 @@ Service-worker registration is initiated immediately by the final inline script 
 
 ### Cache namespace and shell refresh (2026-12-30)
 The service worker serves cached navigation responses before network requests. Any app-shell HTML change therefore requires a service-worker script change and cache namespace bump; v4 ensures clients can receive the revised HTML instead of continuing to use the v3 cached shell.
+
+
+## Offline diagnostics v5 — 2026-12-30
+The offline lifecycle monitor now loads as a separate `offline.js` resource rather than an inline script. This separates the app-data/application script from Service Worker diagnostics. It reports browser support and secure-context checks, registration progress and failure details, worker lifecycle states, page-level runtime errors, and a timeout when the page receives no status message from the worker. The cache namespace is `ahkam-atabat-images-v5-20261230` to force a fresh shell cache. This is a test-branch-only change; real-device online/offline image verification remains outstanding.
