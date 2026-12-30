@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش فنی دریافت سامانه</title>
+<style>body{font:15px/2 Tahoma,sans-serif;margin:18px;background:#f6f7f9;color:#17202a}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:14px;border:1px solid #ddd;border-radius:8px}</style>
+<h2>آزمایش فنی دریافت و خواندن فایل اصلی</h2>
+<p>این آزمایش بدون iframe، فایل صفحهٔ اصلی را دریافت می‌کند و فقط سلامت انتقال و دادهٔ جاسازی‌شده را می‌سنجد.</p>
+<pre id="out">آزمایش آغاز شد…</pre>
+<script>
+(async()=>{
+ const out=document.getElementById('out'), start=performance.now();
+ const result={startedAt:new Date().toISOString(),userAgent:navigator.userAgent,serviceWorkerControlled:!!navigator.serviceWorker?.controller,cacheNames:[],cacheRootFound:[],fetch:null,htmlChars:null,appData:null,elapsedMs:null};
+ const timer=setTimeout(()=>controller.abort(),30000),controller=new AbortController();
+ try{
+  if('caches' in window){
+   result.cacheNames=await caches.keys();
+   const root=new URL('./',location.href).href;
+   for(const name of result.cacheNames){try{const c=await caches.open(name),r=await c.match(root);if(r){const t=await r.clone().text();result.cacheRootFound.push({name,chars:t.length});}}catch(e){}}
+  }
+  const url=new URL('./',location.href);url.searchParams.set('diag_probe',String(Date.now()));
+  const response=await fetch(url.href,{method:'GET',cache:'no-store',signal:controller.signal});
+  result.fetch={ok:response.ok,status:response.status,type:response.type,contentType:response.headers.get('content-type'),contentLength:response.headers.get('content-length')};
+  const html=await response.text();result.htmlChars=html.length;
+  const doc=new DOMParser().parseFromString(html,'text/html'),node=doc.getElementById('app-data');
+  result.appData={present:!!node,chars:node?.textContent.length??null,parseOk:false,records:null,pageImages:null,error:null};
+  if(node){try{const data=JSON.parse(node.textContent);result.appData.parseOk=true;result.appData.records=Array.isArray(data.records)?data.records.length:null;result.appData.pageImages=data.pageImages?Object.keys(data.pageImages).length:null;}catch(e){result.appData.error=String(e)}}
+  result.documentMarkers={initializeAppData:html.includes('function initializeAppData'),domContentLoaded:html.includes('DOMContentLoaded'),serviceWorkerRegister:html.includes('serviceWorker.register')};
+ }catch(e){result.error=String(e);result.errorName=e?.name??null;}
+ finally{clearTimeout(timer);result.elapsedMs=Math.round(performance.now()-start);out.textContent=JSON.stringify(result,null,2);}
+})();
+</script></html>
