@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش تفکیک دریافت منابع</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.8;color:#222}
+pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f6;padding:14px;border-radius:8px}
+button{font:inherit;padding:10px 16px}
+</style>
+</head>
+<body>
+<h2>آزمایش تفکیک دریافت منابع</h2>
+<p>این آزمایش سه درخواست محدود و مستقل می‌فرستد: دو فایل کوچک و سرآیند/ابتدای فایل اصلی. هدف، تشخیص تفاوت مشکل دسترسی سرویس با دریافت فایل بزرگ است. هیچ داده‌ای تغییر نمی‌کند.</p>
+<button id="run">اجرای آزمایش</button>
+<pre id="out">آمادهٔ اجرا</pre>
+<script>
+const out=document.getElementById('out'),btn=document.getElementById('run');
+function elapsed(t){return Math.round(performance.now()-t)}
+async function probe(name,path,method='GET',headers={}){
+ const started=performance.now(),controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(path+(path.includes('?')?'&':'?')+'probe='+Date.now()+'-'+Math.random().toString(16).slice(2),{
+   method,headers,cache:'no-store',signal:controller.signal
+  });
+  const result={name,method,status:response.status,ok:response.ok,type:response.headers.get('content-type'),
+   contentLength:response.headers.get('content-length'),contentRange:response.headers.get('content-range'),
+   elapsedMs:elapsed(started)};
+  if(method==='GET' && name==='root-range' && response.body){
+   const reader=response.body.getReader();
+   const first=await reader.read();
+   result.firstChunkBytes=first.value?first.value.byteLength:0;
+   await reader.cancel();
+  }else if(method==='GET'){
+   const body=await response.text();
+   result.bodyChars=body.length;
+  }
+  result.elapsedMs=elapsed(started);
+  return result;
+ }catch(error){
+  return {name,method,error:String(error),errorName:error.name,elapsedMs:elapsed(started)};
+ }finally{clearTimeout(timer)}
+}
+btn.onclick=async()=>{
+ btn.disabled=true;out.textContent='در حال آزمایش؛ حداکثر حدود ۱۵ ثانیه...';
+ const results=await Promise.all([
+  probe('manifest','./manifest.webmanifest'),
+  probe('service-worker','./sw.js'),
+  probe('root-head','./','HEAD'),
+  probe('root-range','./','GET',{Range:'bytes=0-65535'})
+ ]);
+ const report={startedAt:new Date().toISOString(),userAgent:navigator.userAgent,
+  serviceWorkerControlled:!!navigator.serviceWorker?.controller,results};
+ out.textContent=JSON.stringify(report,null,2);
+ btn.disabled=false;
+};
+</script>
+</body>
+</html>
