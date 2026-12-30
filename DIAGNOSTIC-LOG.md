@@ -79,3 +79,10 @@
 - علت قطعی در کد رابط پیدا شد: پس از register، کد بدون timeout منتظر navigator.serviceWorker.ready می‌ماند و فقط پس از resolve شدن آن، listener رویداد updatefound و گزارش state نصب را اضافه می‌کند. اگر worker در مرحلهٔ install شکست بخورد/فعال نشود، ready می‌تواند معلق بماند؛ بنابراین متن اولیه هرگز تغییر نمی‌کند و خطای واقعی پنهان می‌ماند.
 - اصلاح: حذف انتظار نامحدود برای serviceWorker.ready؛ ثبت listener مربوط به updatefound بلافاصله پس از register؛ مشاهدهٔ stateهای installing/installed/activating/activated/redundant؛ نمایش وضعیت‌های مرحله‌ای؛ نمایش خطای register؛ و بررسی تشخیصی محدود پس از ۱۲ ثانیه برای جلوگیری از گیرکردن بی‌پایان روی متن اولیه.
 - فایل SW و بانک/تصاویر تغییر محتوایی ندارند. این اصلاح رابط تشخیصی است و فقط در شاخهٔ آزمایشی اعمال شد.
+
+
+### 2026-12-30 — v3.2: remove dependency on window load for service-worker registration
+- Android test after v3.1 returned to the untouched initial footer text even after two minutes. The lifecycle diagnostic handler was attached only to `window.load`; if the document load event is delayed by any resource, registration and all status updates never begin.
+- Changed the registration flow to start immediately when the final inline script executes (the DOM elements already exist at the end of the document), instead of waiting for `window.load`.
+- The change is limited to the experimental `pwa-images-split-20261230` branch. No changes to `main`, production site, or installed app.
+- Static JavaScript syntax check passed. Real Android lifecycle and offline-image caching remain unverified pending user retest.
