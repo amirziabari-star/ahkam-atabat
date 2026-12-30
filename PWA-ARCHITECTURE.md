@@ -52,3 +52,7 @@
 
 ### Lifecycle startup adjustment (2026-12-30)
 Service-worker registration is initiated immediately by the final inline script rather than waiting for `window.load`. This avoids a stalled load event preventing all offline status diagnostics from starting. This change is experimental until verified on Android.
+
+
+### Cache namespace and shell refresh (2026-12-30)
+The service worker serves cached navigation responses before network requests. Any app-shell HTML change therefore requires a service-worker script change and cache namespace bump; v4 ensures clients can receive the revised HTML instead of continuing to use the v3 cached shell.
