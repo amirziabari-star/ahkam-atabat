@@ -368,6 +368,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 const offlineStatus = document.getElementById('offlineStatus');
 const retryOffline = document.getElementById('retryOffline');
 let offlineRegistration = null;
+let lastWorkerCommandAt = 0;
 function showOfflineState(state) {
   if (!state) return;
   if (state.phase === 'images-downloading') {
@@ -383,10 +384,37 @@ function showOfflineState(state) {
   }
   retryOffline.hidden = state.phase !== 'partial';
 }
+function currentWorker() {
+  return offlineRegistration?.active || navigator.serviceWorker.controller ||
+    offlineRegistration?.waiting || offlineRegistration?.installing || null;
+}
 function sendOfflineCommand(type) {
-  const worker = offlineRegistration?.active || navigator.serviceWorker.controller;
-  if (worker) worker.postMessage({type});
-  else offlineStatus.textContent = 'پوستهٔ آفلاین هنوز فعال نشده است؛ اتصال اینترنت را بررسی کنید.';
+  const worker = currentWorker();
+  if (!worker || worker.state !== 'activated') {
+    if (worker?.state === 'installing') offlineStatus.textContent = 'پوستهٔ آفلاین در حال نصب است؛ منتظر فعال‌شدن سرویس‌ورکر باشید.';
+    else offlineStatus.textContent = 'سرویس‌ورکر هنوز فعال نشده است؛ وضعیت نصب را بررسی می‌کنیم.';
+    return false;
+  }
+  worker.postMessage({type});
+  lastWorkerCommandAt = Date.now();
+  return true;
+}
+function watchWorker(worker) {
+  if (!worker) return;
+  const update = () => {
+    if (worker.state === 'installing') offlineStatus.textContent = 'پوستهٔ آفلاین در حال نصب است؛ دریافت فایل‌های اصلی در جریان است.';
+    else if (worker.state === 'installed') offlineStatus.textContent = 'پوستهٔ آفلاین نصب شد؛ در انتظار فعال‌شدن آن هستیم.';
+    else if (worker.state === 'activating') offlineStatus.textContent = 'پوستهٔ آفلاین در حال فعال‌شدن است.';
+    else if (worker.state === 'activated') {
+      offlineStatus.textContent = 'پوستهٔ آفلاین فعال شد؛ بررسی و ذخیرهٔ تصاویر آغاز می‌شود.';
+      sendOfflineCommand('GET_STATUS');
+      sendOfflineCommand('START_IMAGE_CACHE');
+    } else if (worker.state === 'redundant') {
+      offlineStatus.textContent = 'نصب سرویس‌ورکر کامل نشد یا با نسخهٔ دیگری جایگزین شد؛ وضعیت ثبت را بررسی می‌کنیم.';
+    }
+  };
+  worker.addEventListener('statechange', update);
+  update();
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {
@@ -398,28 +426,36 @@ if ('serviceWorker' in navigator) {
   });
   retryOffline.addEventListener('click', () => sendOfflineCommand('RETRY_IMAGE_CACHE'));
   window.addEventListener('load', async () => {
+    offlineStatus.textContent = 'در حال ثبت سرویس‌ورکر و آماده‌سازی پوستهٔ آفلاین...';
     try {
       offlineRegistration = await navigator.serviceWorker.register('./sw.js', {scope:'./'});
-      const readyRegistration = await navigator.serviceWorker.ready;
-      offlineRegistration = readyRegistration || offlineRegistration;
-      if (offlineRegistration.active || navigator.serviceWorker.controller) {
+      offlineRegistration.addEventListener('updatefound', () => watchWorker(offlineRegistration.installing));
+      if (offlineRegistration.active) {
+        watchWorker(offlineRegistration.active);
         sendOfflineCommand('GET_STATUS');
         sendOfflineCommand('START_IMAGE_CACHE');
+      } else if (offlineRegistration.installing) {
+        watchWorker(offlineRegistration.installing);
+      } else if (offlineRegistration.waiting) {
+        watchWorker(offlineRegistration.waiting);
       } else {
-        offlineStatus.textContent = 'پوستهٔ آفلاین در حال نصب است؛ پس از فعال‌شدن، ذخیرهٔ تصاویر آغاز می‌شود.';
+        offlineStatus.textContent = 'ثبت سرویس‌ورکر انجام شد، اما هنوز worker فعالی در این محدوده وجود ندارد.';
       }
-      offlineRegistration.addEventListener('updatefound', () => {
-        const installing = offlineRegistration.installing;
-        if (installing) installing.addEventListener('statechange', () => {
-          if (installing.state === 'redundant') offlineStatus.textContent = 'نصب پوستهٔ آفلاین ناموفق بود؛ اتصال اینترنت را بررسی کنید.';
-        });
-      });
+      // A bounded diagnostic check; never leave the page stuck on its initial status.
+      setTimeout(async () => {
+        if (!offlineRegistration?.active && !navigator.serviceWorker.controller) {
+          const reg = await navigator.serviceWorker.getRegistration('./');
+          const worker = reg?.installing || reg?.waiting || reg?.active;
+          offlineStatus.textContent = worker
+            ? 'وضعیت سرویس‌ورکر: ' + worker.state + '. اگر نصب متوقف مانده باشد، خطای نصب باید بررسی شود.'
+            : 'سرویس‌ورکر برای این صفحه ثبت یا فعال نشده است؛ از پشتیبانی مرورگر و اتصال امن مطمئن شوید.';
+        }
+      }, 12000);
     } catch (error) {
-      offlineStatus.textContent = 'ثبت پوستهٔ آفلاین ناموفق بود؛ برای استفادهٔ آفلاین اتصال اینترنت لازم است.';
+      offlineStatus.textContent = 'ثبت سرویس‌ورکر ناموفق بود: ' + String(error?.message || error);
       console.error('Service worker registration failed', error);
     }
-  });
+  }, {once:true});
 } else {
   offlineStatus.textContent = 'این مرورگر از اجرای آفلاین برنامه پشتیبانی نمی‌کند.';
-}
-</script></body></html>
+}</script></body></html>
