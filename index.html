@@ -375,15 +375,18 @@ function showOfflineState(state) {
   } else if (state.phase === 'complete') {
     offlineStatus.textContent = 'نسخهٔ آفلاین آماده است؛ هر ۶۶ تصویر ذخیره شده‌اند.';
   } else if (state.phase === 'partial') {
-    offlineStatus.textContent = 'پوستهٔ آفلاین آماده است؛ ذخیرهٔ ' + state.failed + ' تصویر ناموفق بود. اتصال را بررسی و دوباره تلاش کنید.';
+    const firstFailure = state.failures?.[0];
+    const detail = firstFailure ? ' نخستین خطا: ' + (firstFailure.error || 'نامشخص') : '';
+    offlineStatus.textContent = 'پوستهٔ آفلاین آماده است؛ ' + state.cached + ' از ' + state.total + ' تصویر ذخیره شد و ' + state.failed + ' تصویر باقی مانده است.' + detail;
   } else {
     offlineStatus.textContent = 'پوستهٔ آفلاین فعال است؛ وضعیت تصاویر در حال بررسی است.';
   }
   retryOffline.hidden = state.phase !== 'partial';
 }
 function sendOfflineCommand(type) {
-  const worker = navigator.serviceWorker.controller || offlineRegistration?.active;
+  const worker = offlineRegistration?.active || navigator.serviceWorker.controller;
   if (worker) worker.postMessage({type});
+  else offlineStatus.textContent = 'پوستهٔ آفلاین هنوز فعال نشده است؛ اتصال اینترنت را بررسی کنید.';
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {
@@ -397,8 +400,9 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
       offlineRegistration = await navigator.serviceWorker.register('./sw.js', {scope:'./'});
-      const active = offlineRegistration.active;
-      if (navigator.serviceWorker.controller || active) {
+      const readyRegistration = await navigator.serviceWorker.ready;
+      offlineRegistration = readyRegistration || offlineRegistration;
+      if (offlineRegistration.active || navigator.serviceWorker.controller) {
         sendOfflineCommand('GET_STATUS');
         sendOfflineCommand('START_IMAGE_CACHE');
       } else {
