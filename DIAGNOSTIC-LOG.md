@@ -92,3 +92,11 @@
 - The app shell is served cache-first by the active worker. Updating `index.html` alone would leave already-controlled clients on the old cached HTML because the worker script itself had not changed.
 - Bumped the service-worker cache namespace from v3 to v4 so the browser detects a worker update, installs a fresh shell containing the immediate-registration fix, and removes the obsolete app cache during activation.
 - This is still the isolated experimental branch; no production or `main` changes. Real device verification is pending.
+
+
+## 2026-12-30 — Isolated offline diagnostics (v5)
+- The offline lifecycle code was moved from the final inline script in `index.html` into a dedicated `offline.js` file. This isolates parsing/loading failures from the main application script and makes script-load failures distinguishable from Service Worker registration failures.
+- The page now reports explicit stages: diagnostic script execution, HTTPS/support checks, registration pending, registration success, worker installing/installed/activating/activated/redundant, worker message timeout, image progress, and registration errors.
+- Added page-level error and unhandled-rejection reporting to the offline status line.
+- The Service Worker cache namespace was bumped to `ahkam-atabat-images-v5-20261230` so the updated shell and diagnostic script are fetched as a new version. This change is confined to branch `pwa-images-split-20261230`; production and `main` remain unchanged.
+- Verification still required on a real Android browser: confirm the status advances beyond the initial text, then verify image cache count and actual offline image rendering. No offline-image success is claimed yet.
