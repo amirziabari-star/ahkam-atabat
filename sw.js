@@ -64,10 +64,10 @@ async function cacheImages() {
     for (let i = 0; i < IMAGE_URLS.length; i += 6) {
       const batch = IMAGE_URLS.slice(i, i + 6);
       const results = await Promise.all(batch.map(async url => {
-        if (await cache.match(url)) return true;
+        if (await cache.match(url)) return null;
         return cacheOneImage(cache, url);
       }));
-      for (const ok of results) { if (ok) cached++; else failed++; }
+      for (const ok of results) { if (ok === true) cached++; else if (ok === false) failed++; }
       await broadcastStatus({phase:'images-downloading', cached, total:IMAGE_URLS.length, failed});
     }
     const actual = await countCachedImages();
