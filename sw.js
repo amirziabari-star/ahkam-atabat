@@ -1,5 +1,5 @@
 /* Offline shell first; source images are cached independently in the background. */
-const CACHE_NAME = 'ahkam-atabat-images-v2-20261230';
+const CACHE_NAME = 'ahkam-atabat-images-v3-20261230';
 const APP_ROOT = new URL('./', self.registration.scope).href;
 const STATUS_URL = new URL('./__offline_status__.json', self.registration.scope).href;
 const IMAGE_PAGES = [15,16,17,18,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,41,42,43,44,45,46,47,48,49,50,53,54,55,56,57,58,59,60,61,62,63,64,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88];
@@ -26,7 +26,7 @@ async function readStatus() {
     try { return await response.json(); } catch (_) {}
   }
   const count = await countCachedImages();
-  return {phase: count === IMAGE_URLS.length ? 'complete' : 'pending', cached: count, total: IMAGE_URLS.length, failed: 0};
+  return {phase: count === IMAGE_URLS.length ? 'complete' : (count ? 'partial' : 'pending'), cached: count, total: IMAGE_URLS.length, failed: IMAGE_URLS.length-count, failures: []};
 }
 async function countCachedImages() {
   const cache = await getCache();
@@ -40,18 +40,31 @@ async function broadcastStatus(status) {
   for (const client of windows) client.postMessage({type:'OFFLINE_STATUS', status});
 }
 async function cacheOneImage(cache, url) {
+  let lastError = 'unknown';
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const response = await fetch(new Request(url, {cache:'reload'}));
+      const response = await fetch(new Request(url, {cache:'no-store', credentials:'same-origin'}));
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      await cache.put(url, response);
-      return true;
+      const type = (response.headers.get('content-type') || '').toLowerCase();
+      if (!type.includes('image/jpeg') && !type.includes('image/jpg')) {
+        throw new Error('Unexpected content-type: ' + (type || 'missing'));
+      }
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength < 4) throw new Error('Image response is empty or too small');
+      const view = new Uint8Array(bytes);
+      if (view[0] !== 0xff || view[1] !== 0xd8 || view[bytes.byteLength-2] !== 0xff || view[bytes.byteLength-1] !== 0xd9) {
+        throw new Error('Response is not a complete JPEG file');
+      }
+      const stored = new Response(bytes, {status:200, headers:response.headers});
+      await cache.put(url, stored);
+      if (!(await cache.match(url))) throw new Error('Cache verification failed after put');
+      return {ok:true};
     } catch (error) {
-      if (attempt === 2) return false;
-      await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+      lastError = String(error && error.message || error);
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
     }
   }
-  return false;
+  return {ok:false, error:lastError, url};
 }
 async function cacheImages() {
   if (imageCacheTask) return imageCacheTask;
@@ -59,21 +72,25 @@ async function cacheImages() {
     const cache = await getCache();
     const initial = await countCachedImages();
     let cached = initial;
-    let failed = 0;
-    await broadcastStatus({phase:'images-downloading', cached, total:IMAGE_URLS.length, failed});
-    for (let i = 0; i < IMAGE_URLS.length; i += 6) {
-      const batch = IMAGE_URLS.slice(i, i + 6);
+    const failures = [];
+    await broadcastStatus({phase:'images-downloading', cached, total:IMAGE_URLS.length, failed:IMAGE_URLS.length-cached, failures:[]});
+    for (let i = 0; i < IMAGE_URLS.length; i += 4) {
+      const batch = IMAGE_URLS.slice(i, i + 4);
       const results = await Promise.all(batch.map(async url => {
-        if (await cache.match(url)) return null;
+        if (await cache.match(url)) return {ok:true, already:true};
         return cacheOneImage(cache, url);
       }));
-      for (const ok of results) { if (ok === true) cached++; else if (ok === false) failed++; }
-      await broadcastStatus({phase:'images-downloading', cached, total:IMAGE_URLS.length, failed});
+      for (let j=0;j<results.length;j++) {
+        const result=results[j];
+        if (result.ok) { if (!result.already) cached++; }
+        else failures.push({url:result.url || batch[j], error:result.error || 'unknown'});
+      }
+      await broadcastStatus({phase:'images-downloading', cached, total:IMAGE_URLS.length, failed:IMAGE_URLS.length-cached, failures:failures.slice(0,12)});
     }
     const actual = await countCachedImages();
     const status = actual === IMAGE_URLS.length
-      ? {phase:'complete', cached:actual, total:IMAGE_URLS.length, failed:0}
-      : {phase:'partial', cached:actual, total:IMAGE_URLS.length, failed:IMAGE_URLS.length-actual};
+      ? {phase:'complete', cached:actual, total:IMAGE_URLS.length, failed:0, failures:[]}
+      : {phase:'partial', cached:actual, total:IMAGE_URLS.length, failed:IMAGE_URLS.length-actual, failures:failures.slice(0,12)};
     await broadcastStatus(status);
     return status;
   })().finally(() => { imageCacheTask = null; });
@@ -111,7 +128,8 @@ self.addEventListener('message', event => {
     event.waitUntil(cacheImages().then(status => {
       if (event.source) event.source.postMessage({type:'OFFLINE_STATUS', status});
     }).catch(async error => {
-      const status = {phase:'partial', cached:await countCachedImages(), total:IMAGE_URLS.length, failed:IMAGE_URLS.length, error:String(error)};
+      const actual = await countCachedImages();
+      const status = {phase:'partial', cached:actual, total:IMAGE_URLS.length, failed:IMAGE_URLS.length-actual, failures:[{error:String(error)}]};
       await broadcastStatus(status);
     }));
   } else if (type === 'GET_STATUS') {
